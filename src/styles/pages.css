@@ -1,0 +1,73 @@
+/* ---------- requests page ---------- */
+.tta-table-wrap {
+  position: relative;
+  border-radius: var(--mantine-radius-xl);
+  background: linear-gradient(180deg, var(--tta-glass), var(--tta-glass-2));
+  box-shadow: var(--tta-shade);
+  overflow: hidden;
+}
+.tta-table-wrap .mantine-Table-thead {
+  background: var(--tta-fill);
+}
+/* The line that starts a day of the log, and the one that says the day has nothing to show. */
+.tta-day-row td {
+  padding-top: 14px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--mantine-color-dimmed);
+  font-variant-numeric: tabular-nums;
+}
+.tta-day-row[data-empty] td {
+  padding-top: 8px;
+  font-size: 13px;
+  font-weight: 400;
+}
+.tta-table-wrap .mantine-Table-tbody .tta-day-row:hover { background: transparent; }
+/* Numbers in a row line up, and one that changes keeps its width. */
+.tta-row td { font-variant-numeric: tabular-nums; }
+/* A request's duration (Result.tsx): in the log, as wide as the longest time there is likely to
+   be ("999.9 s"), so a running request's time, which ticks, never changes the column's width. */
+.tta-duration { font-variant-numeric: tabular-nums; }
+.tta-row .tta-duration {
+  display: inline-block;
+  min-width: 8ch;
+  text-align: right;
+}
+.tta-row { cursor: pointer; }
+/* A new row slides in: its cells do, and only until they have (RequestTable.tsx). Not the row
+   itself: a <tr> that has had an animation takes the browser some twenty times as long to work
+   the style out for ever after, played or not, and a row that comes into the log has it do that
+   for every row (with 100 rows: 60 ms for each new one, against 3 ms). */
+.tta-row[data-fresh] > td { animation: tta-row-in 0.6s var(--tta-spring); }
+.tta-row[data-running] td:first-child { box-shadow: inset 3px 0 0 var(--tta-accent); }
+.tta-row:focus-visible { outline: 2px solid var(--tta-accent); outline-offset: -2px; }
+.tta-map {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 12px;
+  border-radius: var(--mantine-radius-md);
+  background: var(--tta-fill);
+}
+
+/* ---------- settings page ---------- */
+/* bottom 0 (inside the scroller's padding): where it rests at the end of the page is where it
+   sticks, so it does not move at the end of scrolling. margin-top: at the foot of a page shorter
+   than the window. */
+.tta-savebar {
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  z-index: 10;
+  background: var(--tta-float);
+  backdrop-filter: blur(28px) saturate(1.8);
+  box-shadow: inset 0 1px 0 var(--tta-rim-hi), 0 0 0 0.5px var(--tta-hairline), 0 12px 36px rgba(0, 0, 0, 0.16);
+  transition: transform 0.55s var(--tta-spring), opacity 0.25s;
+}
+/* Hidden it stays within the scroller's padding: any further would lengthen the page. */
+.tta-savebar[data-hidden] {
+  transform: translateY(var(--mantine-spacing-lg));
+  opacity: 0;
+  pointer-events: none;
+}

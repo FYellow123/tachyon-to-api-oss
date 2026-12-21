@@ -1,0 +1,11 @@
+# IDE
+.idea/
+.vscode/
+
+# macOS Finder
+.DS_Store
+
+# Rust / Tauri / frontend
+/target/
+node_modules/
+dist/

@@ -1,0 +1,341 @@
+use super::*;
+use crate::routing::test_support::*;
+use crate::routing::{Client, Force};
+
+#[test]
+fn claude_picker_lists_every_tachyon_model() {
+    let s = Scratch::new();
+    let mut t = target(&["CLAUDE_OPUS_5_5", "GPT_6_LUNA"]);
+    t.language = "zh";
+    t.info = HashMap::from([
+        (
+            "CLAUDE_OPUS_5_5".to_string(),
+            json!({"isFree": false, "pricePerThousandTokens": 4, "isAcceptingImageInput": true}),
+        ),
+        (
+            "GPT_6_LUNA".to_string(),
+            json!({"isFree": true, "pricePerThousandTokens": 0, "isAcceptingImageInput": true}),
+        ),
+    ]);
+    s.router.apply(Client::ClaudeCode, &t).unwrap();
+    assert_eq!(
+        read_json(&s.claude())["modelPicker"]["options"],
+        json!([
+            {
+                "model": "tachyon/claude-opus-5-5",
+                "label": "Claude Opus 5.5",
+                "description": "Tachyon · 4 日元/千 token · 支持图片",
+            },
+            {
+                "model": "tachyon/gpt-6-luna[1m]", // Opus 4.6 handling with a 1M window
+                "label": "GPT 6 Luna",
+                "description": "Tachyon · 免费 · 支持图片",
+                "behavesAs": "claude-opus-4-6",
+            },
+        ])
+    );
+}
+
+#[ignore = "needs the measured model data the open-source edition leaves out"]
+#[test]
+fn rows_compact_before_tachyons_capacity_until_restored() {
+    let s = Scratch::new();
+    put(&s.claude(), r#"{"modelSettings": {"tachyon/gpt-6-luna": {"effortLevel": "max"}}}"#);
+    let mut t = target(&["CLAUDE_OPUS_5_5", "GPT_6_LUNA", "OPENAI_O3"]);
+    s.router.apply(Client::ClaudeCode, &t).unwrap();
+    assert_eq!(
+        read_json(&s.claude())["modelSettings"],
+        json!({
+            "tachyon/gpt-6-luna": {"effortLevel": "max", "autoCompactWindow": 427_000},
+            "tachyon/claude-opus-5-5": {"autoCompactWindow": 495_000},
+            "tachyon/openai-o3": {"autoCompactWindow": 100_000}, // Claude Code's minimum
+        })
+    );
+
+    // A model that shows up later gets its window too, and still goes away on restore.
+    t.models.push("GEMINI_3_8_FLASH".into());
+    let mut settings = read_json(&s.claude());
+    settings["theme"] = json!("dark"); // some other edit: key-level restore
+    put(&s.claude(), &settings.to_string());
+    s.router.refresh(&t, Force::NONE);
+    assert_eq!(read_json(&s.claude())["modelSettings"]["tachyon/gemini-3-8-flash"]["autoCompactWindow"], 675_000);
+    s.router.restore(None);
+    assert_eq!(
+        read_json(&s.claude()),
+        json!({"modelSettings": {"tachyon/gpt-6-luna": {"effortLevel": "max"}}, "theme": "dark"})
+    );
+}
+
+#[test]
+fn claude_picker_descriptions_follow_the_ui_language() {
+    let s = Scratch::new();
+    let mut t = target(&["GPT_6_LUNA"]);
+    t.language = "ja";
+    t.info = HashMap::from([(
+        "GPT_6_LUNA".to_string(),
+        json!({"isFree": true, "isAcceptingImageInput": true, "isEndOfSupport": true}),
+    )]);
+    s.router.apply(Client::ClaudeCode, &t).unwrap();
+    let options = &read_json(&s.claude())["modelPicker"]["options"];
+    assert_eq!(options[0]["description"], "Tachyon · 無料 · 画像対応 · まもなく提供終了");
+}
+
+#[test]
+fn tachyon_model_picked_while_routed_does_not_outlive_routing() {
+    let s = Scratch::new();
+    put(&s.claude(), CLAUDE_ORIGINAL);
+    s.router.apply(Client::ClaudeCode, &target(&["GPT_6_LUNA"])).unwrap();
+
+    // /model saves the picked row as the default; /effort stores a per-model effort.
+    let mut settings = read_json(&s.claude());
+    settings["model"] = json!("tachyon/gpt-6-luna");
+    settings["modelSettings"] = json!({"tachyon/gpt-6-luna": {"effortLevel": "max"}});
+    put(&s.claude(), &settings.to_string());
+
+    s.router.restore(None);
+    assert_eq!(
+        read_json(&s.claude()),
+        json!({
+            "model": "opus",
+            "env": {"NO_PROXY": "localhost"},
+            "modelSettings": {"tachyon/gpt-6-luna": {"effortLevel": "max"}}, // kept for next time
+        })
+    );
+}
+
+#[test]
+fn this_pc_is_added_to_every_no_proxy_there_is() {
+    let s = Scratch::new();
+    put(&s.claude(), CLAUDE_ORIGINAL); // env.NO_PROXY: "localhost"
+    let mut t = target(&[]);
+    t.proxy.no_proxy = vec![".example.office, LOCALHOST".into(), "10.0.0.0/8 .example.office".into()];
+    s.router.apply(Client::ClaudeCode, &t).unwrap();
+    let env = read_json(&s.claude())["env"].clone();
+    assert_eq!(env["NO_PROXY"], "localhost,.example.office,10.0.0.0/8,127.0.0.1");
+    assert_eq!(env["no_proxy"], env["NO_PROXY"]); // Claude Code reads either
+    assert!(env.get("HTTPS_PROXY").is_none() && env.get("HTTP_PROXY").is_none()); // no proxy found: none told
+
+    // An entry the user adds while routed stays; the app's address follows.
+    let mut settings = read_json(&s.claude());
+    settings["env"]["NO_PROXY"] = json!("localhost,.example.office,10.0.0.0/8,127.0.0.1,intranet");
+    put(&s.claude(), &settings.to_string());
+    t.url = crate::routing::proxy_url("192.168.1.5", 8787);
+    s.router.refresh(&t, Force::NONE);
+    let env = read_json(&s.claude())["env"].clone();
+    assert_eq!(env["NO_PROXY"], "localhost,.example.office,10.0.0.0/8,127.0.0.1,intranet,192.168.1.5");
+    assert_eq!(env["no_proxy"], env["NO_PROXY"]);
+
+    s.router.restore(None);
+    assert_eq!(read_json(&s.claude()), json!({"model": "opus", "env": {"NO_PROXY": "localhost"}}));
+}
+
+#[test]
+fn claude_is_told_the_proxy_windows_finds_until_there_is_none() {
+    let s = Scratch::new();
+    put(&s.claude(), CLAUDE_ORIGINAL);
+    let mut t = target(&[]);
+    t.proxy.proxy = Some("http://proxy01.example:8080".into());
+    s.router.apply(Client::ClaudeCode, &t).unwrap();
+    let env = read_json(&s.claude())["env"].clone();
+    assert_eq!(env["HTTPS_PROXY"], "http://proxy01.example:8080");
+    assert_eq!(env["HTTP_PROXY"], "http://proxy01.example:8080");
+
+    t.proxy.proxy = Some("http://127.0.0.1:7890".into()); // another network
+    assert_eq!(s.router.refresh(&t, Force::NONE), [Client::ClaudeCode]);
+    assert_eq!(read_json(&s.claude())["env"]["HTTPS_PROXY"], "http://127.0.0.1:7890");
+    t.proxy.proxy = None; // one without a proxy
+    assert_eq!(s.router.refresh(&t, Force::NONE), [Client::ClaudeCode]);
+    let env = read_json(&s.claude())["env"].clone();
+    assert!(env.get("HTTPS_PROXY").is_none() && env.get("HTTP_PROXY").is_none());
+
+    t.proxy.proxy = Some("http://proxy01.example:8080".into());
+    s.router.refresh(&t, Force::NONE);
+    s.router.restore(None);
+    assert_eq!(std::fs::read(s.claude()).unwrap(), CLAUDE_ORIGINAL.as_bytes());
+}
+
+#[test]
+fn a_proxy_of_the_users_own_in_settings_json_is_left_alone() {
+    let mut t = target(&[]);
+    t.proxy.proxy = Some("http://proxy01.example:8080".into());
+    for theirs in [
+        json!({"https_proxy": "http://mine:1"}),
+        json!({"HTTP_PROXY": "http://mine:1"}),
+        json!({"ALL_PROXY": "socks5://mine:1"}),
+        json!({"HTTPS_PROXY": "http://mine:1", "HTTP_PROXY": "http://mine:2"}),
+    ] {
+        let s = Scratch::new();
+        put(&s.claude(), &json!({"env": theirs}).to_string());
+        s.router.apply(Client::ClaudeCode, &t).unwrap();
+        let env = read_json(&s.claude())["env"].clone();
+        for (name, value) in theirs.as_object().unwrap() {
+            assert_eq!(&env[name], value, "{theirs}");
+        }
+        let ours = ["HTTPS_PROXY", "HTTP_PROXY"].iter().filter(|name| env[**name] == "http://proxy01.example:8080").count();
+        assert_eq!(ours, 0, "{theirs}");
+
+        // They change it while routed: it stays theirs, also after routing.
+        let mut settings = read_json(&s.claude());
+        let name = theirs.as_object().unwrap().keys().next().unwrap().clone();
+        settings["env"][&name] = json!("http://mine:9");
+        put(&s.claude(), &settings.to_string());
+        s.router.refresh(&t, Force::NONE);
+        assert_eq!(read_json(&s.claude())["env"][&name], "http://mine:9", "{theirs}");
+        s.router.restore(None);
+        assert_eq!(read_json(&s.claude())["env"][&name], "http://mine:9", "{theirs}");
+    }
+}
+
+#[test]
+fn a_proxy_the_user_adds_while_routed_becomes_theirs() {
+    let add_proxy = |s: &Scratch| {
+        let mut settings = read_json(&s.claude());
+        settings["env"]["HTTPS_PROXY"] = json!("http://mine:1");
+        put(&s.claude(), &settings.to_string());
+    };
+    // Whether the system has a proxy (ours was written) or none (the key was not there).
+    for system in [None, Some("http://proxy01.example:8080")] {
+        let s = Scratch::new();
+        put(&s.claude(), CLAUDE_ORIGINAL);
+        let mut t = target(&[]);
+        t.proxy.proxy = system.map(Into::into);
+        s.router.apply(Client::ClaudeCode, &t).unwrap();
+        add_proxy(&s);
+        t.url = crate::routing::proxy_url("127.0.0.1", 8788);
+        s.router.refresh(&t, Force::NONE);
+        let env = read_json(&s.claude())["env"].clone();
+        assert_eq!(env["HTTPS_PROXY"], "http://mine:1", "{system:?}");
+        assert!(env.get("HTTP_PROXY").is_none(), "{system:?}"); // theirs is the proxy now: ours is taken back
+        s.router.restore(None);
+        assert_eq!(read_json(&s.claude()), json!({"model": "opus", "env": {"NO_PROXY": "localhost", "HTTPS_PROXY": "http://mine:1"}}), "{system:?}");
+    }
+    // Also when routing ends before the app looked at the file again.
+    let s = Scratch::new();
+    put(&s.claude(), CLAUDE_ORIGINAL);
+    s.router.apply(Client::ClaudeCode, &target(&[])).unwrap();
+    add_proxy(&s);
+    s.router.restore(None);
+    assert_eq!(read_json(&s.claude()), json!({"model": "opus", "env": {"NO_PROXY": "localhost", "HTTPS_PROXY": "http://mine:1"}}));
+}
+
+#[test]
+fn existing_api_key_is_removed_and_restored() {
+    let s = Scratch::new();
+    put(&s.claude(), r#"{"env": {"ANTHROPIC_API_KEY": "sk-x"}}"#);
+    s.router.apply(Client::ClaudeCode, &target(&[])).unwrap();
+    assert!(read_json(&s.claude())["env"].get("ANTHROPIC_API_KEY").is_none());
+    let mut settings = read_json(&s.claude());
+    settings["theme"] = json!("dark"); // forces a key-level restore
+    put(&s.claude(), &settings.to_string());
+    s.router.restore(None);
+    assert_eq!(read_json(&s.claude()), json!({"env": {"ANTHROPIC_API_KEY": "sk-x"}, "theme": "dark"}));
+}
+
+#[test]
+fn default_effort_becomes_claude_codes_effort_level_and_is_restored() {
+    let s = Scratch::new();
+    put(&s.claude(), CLAUDE_ORIGINAL);
+    let mut t = target(&["CLAUDE_OPUS_5_5"]);
+    s.router.apply(Client::ClaudeCode, &t).unwrap();
+    assert_eq!(read_json(&s.claude())["effortLevel"], "high");
+
+    t.default_effort = "LIGHT".into();
+    assert_eq!(s.router.refresh(&t, Force::NONE), [Client::ClaudeCode]); // still ours: follows
+    assert_eq!(read_json(&s.claude())["effortLevel"], "low");
+    t.default_effort = "MAX".into();
+    s.router.refresh(&t, Force::EFFORT);
+    assert_eq!(read_json(&s.claude())["effortLevel"], "xhigh"); // Claude Code keeps at most xhigh
+
+    s.router.restore(None);
+    assert_eq!(std::fs::read(s.claude()).unwrap(), CLAUDE_ORIGINAL.as_bytes());
+}
+
+#[test]
+fn effort_level_saved_with_slash_effort_is_kept() {
+    let s = Scratch::new();
+    put(&s.claude(), r#"{"effortLevel": "medium", "env": {"NO_PROXY": "localhost"}}"#);
+    let mut t = target(&["CLAUDE_OPUS_5_5"]);
+    s.router.apply(Client::ClaudeCode, &t).unwrap();
+    assert_eq!(read_json(&s.claude())["effortLevel"], "high");
+
+    // /effort low in a session while routed.
+    let mut settings = read_json(&s.claude());
+    settings["effortLevel"] = json!("low");
+    put(&s.claude(), &settings.to_string());
+
+    t.default_effort = "VERY_HIGH".into();
+    s.router.refresh(&t, Force::NONE);
+    assert_eq!(read_json(&s.claude())["effortLevel"], "low"); // not ours to change
+    s.router.restore(None);
+    assert_eq!(read_json(&s.claude())["effortLevel"], "low"); // their pick survives
+
+    // Untouched while routed: the user's own level comes back.
+    put(&s.claude(), r#"{"effortLevel": "medium"}"#);
+    s.router.apply(Client::ClaudeCode, &t).unwrap();
+    let mut settings = read_json(&s.claude());
+    settings["theme"] = json!("dark"); // some other edit: key-level restore
+    put(&s.claude(), &settings.to_string());
+    s.router.restore(None);
+    assert_eq!(read_json(&s.claude()), json!({"effortLevel": "medium", "theme": "dark"}));
+}
+
+#[test]
+fn default_model_becomes_claude_codes_default_and_is_restored() {
+    let s = Scratch::new();
+    put(&s.claude(), CLAUDE_ORIGINAL);
+    let mut t = target(&["CLAUDE_OPUS_5_5", "GPT_6_LUNA"]);
+    s.router.apply(Client::ClaudeCode, &t).unwrap();
+    assert_eq!(read_json(&s.claude())["model"], "opus"); // latest Opus: Claude Code's own default
+
+    t.default_model = "GPT_6_LUNA".into();
+    assert_eq!(s.router.refresh(&t, Force::NONE), Vec::<Client>::new()); // not ours to change
+    assert_eq!(s.router.refresh(&t, Force::MODEL), [Client::ClaudeCode]);
+    assert_eq!(read_json(&s.claude())["model"], "tachyon/gpt-6-luna[1m]"); // its /model row
+
+    t.default_model = "latest:CLAUDE_OPUS".into();
+    s.router.refresh(&t, Force::MODEL);
+    assert_eq!(read_json(&s.claude())["model"], "opus");
+    s.router.restore(None);
+    assert_eq!(std::fs::read(s.claude()).unwrap(), CLAUDE_ORIGINAL.as_bytes());
+}
+
+#[test]
+fn the_out_of_the_box_default_model_reaches_claude_code() {
+    let s = Scratch::new();
+    put(&s.claude(), CLAUDE_ORIGINAL);
+    let mut t = target(&["CLAUDE_OPUS_5_5", "CLAUDE_SONNET_5_5"]);
+    t.default_model = crate::config::Config::default().models.default;
+    s.router.apply(Client::ClaudeCode, &t).unwrap();
+    assert_eq!(read_json(&s.claude())["model"], "tachyon/claude-sonnet-5-5");
+}
+
+#[test]
+fn default_model_follows_new_versions_but_not_over_a_pick() {
+    let s = Scratch::new();
+    let mut t = target(&["CLAUDE_SONNET_5_5"]);
+    t.default_model = "latest:CLAUDE_SONNET".into();
+    s.router.apply(Client::ClaudeCode, &t).unwrap();
+    assert_eq!(read_json(&s.claude())["model"], "tachyon/claude-sonnet-5-5");
+
+    t.models.push("CLAUDE_SONNET_6".into());
+    s.router.refresh(&t, Force::NONE);
+    assert_eq!(read_json(&s.claude())["model"], "tachyon/claude-sonnet-6");
+
+    // /model in a session saves the picked row; the periodic refresh leaves it alone.
+    let mut settings = read_json(&s.claude());
+    settings["model"] = json!("tachyon/claude-sonnet-5-5");
+    put(&s.claude(), &settings.to_string());
+    t.models.push("CLAUDE_SONNET_7".into());
+    s.router.refresh(&t, Force::NONE);
+    assert_eq!(read_json(&s.claude())["model"], "tachyon/claude-sonnet-5-5");
+
+    s.router.restore(None);
+    assert!(!s.claude().exists() || read_json(&s.claude()).get("model").is_none());
+}
+
+#[test]
+fn prices_are_whole_yen() {
+    for (x, expected) in [(4.0, "4"), (2.6, "3"), (1.25, "1"), (0.5, "1"), (2.5, "3"), (0.1, "<1"), (123456.0, "123456"), (0.0, "0")] {
+        assert_eq!(price_text(x), expected, "{x}");
+    }
+}

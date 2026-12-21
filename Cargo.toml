@@ -1,0 +1,13 @@
+[workspace]
+members = ["src-tauri"]
+resolver = "3"
+
+# No LTO across crates, with the default 16 codegen units, so release builds use every core. LTO's cost falls on the
+# app's own crate, which no cache keeps: on GitHub's Windows runner that crate took 6 to 8 minutes of every release with
+# thin LTO. Measured 2026-12-02 on a 20-thread PC: a one-file change rebuilds in 47 s without LTO and 108 s with thin
+# LTO, and the exe is 36.4 MB against 37.6 MB. Tauri's size guide (https://tauri.app/concept/size/#cargo-configuration)
+# suggests `lto = true` + `codegen-units = 1`, which runs on one core (3 min 19 s for a one-file change in 2026-11).
+[profile.release]
+lto = false
+opt-level = 3
+strip = true

@@ -1,0 +1,47 @@
+/* ---------- motion on Mantine parts ---------- */
+.tta-squish {
+  animation: tta-squish 0.55s var(--tta-spring);
+}
+.mantine-SegmentedControl-indicator {
+  transition-timing-function: var(--tta-spring) !important;
+  transition-duration: 0.45s !important;
+}
+.mantine-Button-root:active:not(:disabled) {
+  transform: scale(0.95);
+}
+.tta-pop {
+  animation: tta-pop 0.45s var(--tta-spring);
+}
+
+/* ---------- sizes that change ---------- */
+/* Nothing changes its height or width at once (the user's choice, 2026-11-10): what is under or
+   beside it slides to its new place.
+   Reveal.tsx, what comes and goes: a grid row going between 0fr and 1fr, which needs no measuring.
+   Closed it also takes back one gap of the Stack it is in. Clipped up and down only, so a focus
+   ring or a shadow may reach out sideways; no transform, so the text stays sharp (see the top). */
+.tta-reveal {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows 0.35s var(--tta-ease),
+    margin-bottom 0.35s var(--tta-ease),
+    opacity 0.3s;
+}
+.tta-reveal[data-closed] {
+  grid-template-rows: 0fr;
+  margin-bottom: calc(-1 * var(--tta-reveal-gap));
+  opacity: 0;
+}
+.tta-reveal > div {
+  min-height: 0;
+  overflow-y: clip;
+}
+/* Smooth.tsx, content that changes its size: the box is animated to it from a script. The content
+   keeps its children's margins inside, so that its height is all of what it takes. */
+.tta-smooth > div { display: flow-root; }
+.tta-smooth[data-axis="width"] { display: flex; }
+.tta-smooth[data-axis="width"] > div {
+  flex: none;
+  white-space: nowrap;
+}

@@ -1,0 +1,7 @@
+# reqwest has no TLS library of its own here (src-tauri/Cargo.toml): a client built before ring is installed
+# panics, when it runs. Every builder comes from net::builder(), which installs it.
+disallowed-methods = [
+    { path = "reqwest::Client::new", reason = "use crate::net::builder()" },
+    { path = "reqwest::Client::builder", reason = "use crate::net::builder()" },
+    { path = "reqwest::ClientBuilder::new", reason = "use crate::net::builder()" },
+]

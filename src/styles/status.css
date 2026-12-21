@@ -1,0 +1,396 @@
+/* ---------- the long page: status and usage tiles, then the request log ---------- */
+.tta-home {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+/* Two columns of fixed widths. A tile is as tall as what is in it and no taller: the columns are
+   not rows of a grid, so a tile's height moves only the tiles under it in its own column (and
+   with the motion of whatever changed in it: Reveal, Smooth). */
+.tta-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 14px;
+}
+.tta-column {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+@media (max-width: 860px) {
+  .tta-columns { grid-template-columns: minmax(0, 1fr); }
+}
+/* The last tile of each column takes what its column has left, so the columns end on one line,
+   and each makes up for the other: where the right column is the longer one, the recent events
+   on the left show more of their list (.tta-events-window); where the left one is, the usage's
+   chart by month on the right grows (up to a height past which a bar chart looks stretched). */
+.tta-fill-tile { flex: 1 1 auto; }
+.tta-fill-tile .tta-tile-body { justify-content: flex-start; }
+.tta-chart-fill {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 200px;
+  max-height: 480px;
+  transition:
+    min-height 0.35s var(--tta-ease),
+    max-height 0.35s var(--tta-ease),
+    opacity 0.3s;
+}
+/* No chart to show (nobody is logged in, or the usage could not be read): no room for one. */
+.tta-chart-fill[data-closed] {
+  flex-grow: 0;
+  min-height: 0;
+  max-height: 0;
+  opacity: 0;
+}
+/* The usage tile while nobody is logged in: one line, in the middle of what the tile has under
+   its title (it goes on to where the other column ends). */
+.tta-usage-out {
+  flex: 1 1 0px; /* its least height is the min-height below, which opens over a moment */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  overflow: hidden;
+  text-align: center;
+  font-size: 13px;
+  color: var(--mantine-color-dimmed);
+  transition:
+    min-height 0.35s var(--tta-ease),
+    opacity 0.3s;
+}
+.tta-usage-out[data-closed] {
+  flex: 0 0 0px;
+  min-height: 0;
+  opacity: 0;
+}
+.tta-chart-fill > div {
+  position: absolute;
+  inset: 0;
+}
+/* The bars grow from the axis as they are drawn (and again when the page is shown again). Where
+   they are is always where the chart puts them, so they keep to the axis while the box changes
+   its height (UsageTiles.tsx). On the group of all the bars: the chart draws each bar as a new
+   element whenever its size changes, and a new element would grow again. */
+.tta-chart-fill .recharts-bar-rectangles {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: tta-bar-grow 0.7s var(--tta-ease);
+}
+
+/* An effort tier the default model does not take: still selectable, only fainter. */
+.tta-effort-off { display: block; opacity: 0.4; }
+
+.tta-flow {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  margin: 2px 0 6px;
+}
+.tta-flow .node rect {
+  fill: var(--tta-node);
+  stroke: var(--tta-hairline);
+  stroke-width: 1;
+  transition: fill 0.35s, stroke 0.35s;
+}
+.tta-flow .node text {
+  fill: var(--mantine-color-dimmed);
+  font-size: 12px;
+  font-weight: 600;
+  text-anchor: middle;
+  dominant-baseline: central;
+  transition: fill 0.3s;
+}
+.tta-flow .node.on rect {
+  fill: color-mix(in srgb, var(--tta-accent) 16%, var(--tta-node));
+  stroke: var(--tta-accent);
+}
+.tta-flow .node.on text { fill: var(--mantine-color-text); }
+.tta-flow .node.flash rect { animation: tta-node-flash 0.5s var(--tta-ease); }
+/* The lines and dots, the same in the MCP page's diagram (.tta-mcp). */
+:is(.tta-flow, .tta-mcp) .link {
+  fill: none;
+  stroke: var(--tta-hairline);
+  stroke-width: 2;
+  stroke-dasharray: 4 6;
+}
+/* Two paths: every line that is lit, and every line that is not (FlowDiagram.tsx). */
+:is(.tta-flow, .tta-mcp) .link.on {
+  stroke: var(--tta-accent);
+  animation: tta-march 0.9s linear infinite;
+}
+/* Lines drawn against the way they lead (McpDiagram.tsx: the clients', from the server up). */
+.tta-mcp .link.on.rev { animation-direction: reverse; }
+/* What the mask takes out of the lines that are not lit: the lit ones, solid and a little wider. */
+:is(.tta-flow, .tta-mcp) .cut {
+  fill: none;
+  stroke: #000;
+  stroke-width: 4;
+}
+:is(.tta-flow, .tta-mcp) .pkt { fill: var(--tta-accent); }
+:is(.tta-flow, .tta-mcp) .pkt.back { fill: var(--tta-ok); }
+/* A client that is not installed (dashed), whose install failed (red), is being installed (blue,
+   moving), or paused by the master switch. */
+.tta-flow .node.dashed rect,
+.tta-flow .node.bad rect,
+.tta-flow .node.busy rect {
+  fill: transparent;
+  stroke-dasharray: 4 3;
+}
+.tta-flow .node.dashed rect { stroke: color-mix(in srgb, var(--mantine-color-text) 35%, transparent); }
+.tta-flow .node.bad rect { stroke: var(--tta-err); }
+.tta-flow .node.busy rect { stroke: var(--tta-accent); animation: tta-march 0.9s linear infinite; }
+.tta-flow .node.paused { opacity: 0.5; }
+/* A box that does something when clicked (or Enter / Space): a client flips its routing switch or
+   installs; the MCP box opens the MCP page. */
+.tta-flow .node.click { cursor: pointer; outline: none; }
+.tta-flow .node.click:hover rect,
+.tta-flow .node.click:focus-visible rect {
+  stroke: var(--tta-accent);
+  stroke-width: 1.5;
+}
+.tta-flow .node.click:hover text,
+.tta-flow .node.click:focus-visible text { fill: var(--mantine-color-text); }
+
+/* ---------- the MCP page's diagram ---------- */
+/* Boxes of HTML over an SVG of the lines, both laid out by McpDiagram.tsx for the width there is:
+   the text keeps its size however narrow the window is. */
+.tta-mcp {
+  position: relative;
+  margin: 2px 0 6px;
+}
+.tta-mcp > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+/* The same look as a box of the routing diagram (.tta-flow .node). */
+.tta-mcp-node {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: 0;
+  margin: 0;
+  padding: 0 8px;
+  border: 1px solid var(--tta-hairline);
+  border-radius: 12px;
+  background: var(--tta-node);
+  color: var(--mantine-color-dimmed);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  transition: background-color 0.35s, border-color 0.35s, color 0.3s;
+}
+.tta-mcp-node.on {
+  background: color-mix(in srgb, var(--tta-accent) 16%, var(--tta-node));
+  border-color: var(--tta-accent);
+  color: var(--mantine-color-text);
+}
+.tta-mcp-node.flash { animation: tta-box-flash 0.5s var(--tta-ease); }
+.tta-mcp-name,
+.tta-mcp-state > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Under a system's name: how it is. */
+.tta-mcp-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  max-width: 100%;
+  min-width: 0;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--mantine-color-dimmed);
+}
+/* A narrow window: six boxes in a row still show their names whole. */
+.tta-mcp[data-tight] .tta-mcp-node { padding: 0 3px; font-size: 11px; }
+.tta-mcp[data-tight] .tta-mcp-state { gap: 4px; font-size: 10.5px; }
+/* A system that needs connecting (no token: dashed; a rejected one: red) is the button that
+   connects it; the file server's box is its switch, and so is a client's (not installed, it is
+   dashed and no button; paused by the MCP switch, it is the disabled button's half strength). */
+button.tta-mcp-node { cursor: pointer; outline: none; }
+button.tta-mcp-node:hover:not(:disabled),
+button.tta-mcp-node:focus-visible { border-color: var(--tta-accent); color: var(--mantine-color-text); }
+button.tta-mcp-node:focus-visible { box-shadow: 0 0 0 2px color-mix(in srgb, var(--tta-accent) 45%, transparent); }
+button.tta-mcp-node:disabled { cursor: default; opacity: 0.55; }
+.tta-mcp-node[data-state="none"],
+.tta-mcp-node[data-state="missing"] {
+  background: transparent;
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--mantine-color-text) 35%, transparent);
+}
+.tta-mcp-node[data-state="none"] .tta-mcp-state { color: var(--tta-accent-text); font-weight: 600; }
+.tta-mcp-node[data-state="invalid"] { border-color: var(--tta-err); }
+.tta-mcp-node[data-state="invalid"] .tta-mcp-state { color: var(--tta-err); }
+.tta-mcp-node[data-state="unreachable"] { border-color: var(--tta-warn); }
+.tta-mcp-node[data-state="unreachable"] .tta-mcp-state { color: var(--tta-warn); }
+
+/* The file server's line under the diagram; the bar under it is only there while the index is
+   made (a Reveal). */
+/* The file server's line: at the right edge, under its box. */
+.tta-smb-line {
+  padding-top: 8px;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+/* The file server's box while its index is made: it fills as far as that has got, or runs stripes
+   when how far is not known (the first index). The name and state stay over it. */
+.tta-mcp-node[data-fill] { overflow: hidden; }
+.tta-mcp-node[data-fill] > .tta-mcp-name,
+.tta-mcp-node[data-fill] > .tta-mcp-state { position: relative; }
+.tta-mcp-node[data-fill] .tta-mcp-state { color: var(--mantine-color-text); }
+.tta-mcp-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  background: color-mix(in srgb, var(--tta-accent) 30%, transparent);
+  transition: width 0.4s linear;
+}
+.tta-mcp-node[data-fill="unknown"] .tta-mcp-fill {
+  width: 100%;
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--tta-accent) 26%, transparent) 0 8px,
+    color-mix(in srgb, var(--tta-accent) 10%, transparent) 8px 16px
+  );
+  background-size: 22.6px 22.6px;
+  animation: tta-smb-stripes 1s linear infinite;
+}
+@keyframes tta-smb-stripes { to { background-position: 22.6px 0; } }
+
+.tta-route-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0;
+  border-top: 1px solid var(--tta-divider);
+}
+.tta-route-row:last-child { padding-bottom: 0; }
+/* The master switch pauses routing: the client switches keep their state, greyed out. */
+.tta-route-row[data-paused] > div:first-child { opacity: 0.5; transition: opacity 0.3s; }
+
+.tta-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  background: var(--mantine-primary-color-filled);
+  color: var(--mantine-primary-color-contrast);
+  font-weight: 700;
+  font-size: 17px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+/* The login tile's icon when there is no account to show: checking / logging in, failed, logged out. */
+.tta-avatar[data-tone="busy"],
+.tta-avatar[data-tone="idle"] {
+  background: var(--tta-fill);
+  color: var(--mantine-color-dimmed);
+  box-shadow: none;
+}
+.tta-avatar[data-tone="error"] {
+  background: color-mix(in srgb, var(--tta-err) 18%, transparent);
+  color: var(--tta-err);
+  box-shadow: none;
+}
+
+.tta-spark-box {
+  position: relative;
+  margin-top: 14px;
+}
+.tta-spark {
+  display: block;
+  width: 100%;
+  height: 80px;
+  overflow: visible;
+}
+.tta-spark .area { fill: url(#tta-spark-fill); }
+.tta-spark .line { fill: none; stroke: var(--tta-accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.tta-spark .end { fill: var(--tta-accent); stroke: var(--tta-thumb); stroke-width: 2; }
+.tta-spark .base { stroke: var(--tta-hairline); stroke-dasharray: 2 4; }
+.tta-spark .guide { stroke: var(--tta-accent); stroke-opacity: 0.45; }
+.tta-spark .at { fill: var(--tta-thumb); stroke: var(--tta-accent); stroke-width: 2.5; }
+/* The label of the point under the pointer: floating glass, above the point. Its width is
+   TIP_WIDTH in TodayTile.tsx. */
+.tta-spark-tip {
+  position: absolute;
+  z-index: 2;
+  width: 132px;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border-radius: 12px;
+  font-size: 12px;
+  line-height: 1.35;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--mantine-color-text);
+  background: var(--tta-float);
+  backdrop-filter: blur(28px) saturate(1.8);
+  box-shadow: inset 0 1px 0 var(--tta-rim-hi), 0 0 0 0.5px var(--tta-hairline), 0 8px 24px rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s, left 0.12s, bottom 0.12s;
+}
+.tta-spark-tip[data-on] { opacity: 1; }
+.tta-spark-tip span { color: var(--mantine-color-dimmed); }
+.tta-spark-tip b { font-weight: 600; }
+
+/* The recent events (NoticesTile.tsx). The window onto their list is as tall as the tile has left
+   (a flex basis of nothing: the list's own height, with every event in it, never makes the tile
+   taller), and at least as tall as the first three (its min-height, set there). Closed, the
+   events that do not fit whole are hidden; open ("show all"), it scrolls. The scrollbar has its
+   room either way, in the tile's padding (the window reaches 12px into it: 6px of scrollbar,
+   6px between it and the text), so the text is as wide open as closed and wraps the same. */
+.tta-events-window {
+  position: relative; /* the events' offset parent: their places are measured from its top */
+  flex: 1 1 0px;
+  margin-right: -12px;
+  overflow: hidden;
+  scrollbar-gutter: stable;
+  transition: min-height 0.35s var(--tta-ease);
+}
+.tta-events-window[data-all] { overflow-y: auto; }
+.tta-events-window::-webkit-scrollbar { width: 6px; }
+.tta-events-window::-webkit-scrollbar-track { background: transparent; }
+.tta-events-window::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--mantine-color-text) 22%, transparent);
+}
+.tta-events-window > .tta-events { padding-right: 6px; }
+.tta-events { list-style: none; margin: 0; padding: 0; }
+.tta-event {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  padding: 7px 0;
+  border-top: 1px solid var(--tta-divider);
+  font-size: 13px;
+  animation: tta-slide-in 0.6s var(--tta-spring);
+}
+.tta-event:first-child { border-top: 0; padding-top: 0; }
+/* One that does not fit whole in the window while it is closed. */
+.tta-event[data-over] { visibility: hidden; }
+.tta-event .tta-dot { width: 7px; height: 7px; }

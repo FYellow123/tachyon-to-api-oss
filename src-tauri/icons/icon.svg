@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -16 288 288">
+  <!-- The Tachyon mark in the blues of the company logo; the source of every app icon (npx tauri icon) and of the window's brand mark. -->
+  <!-- The whole outline in the dark blue first, so no seam shows where a light triangle meets a dark one. -->
+  <path fill="#00A0E0" d="M160 0V64H224L160 128V256L96 192V128H32Z" />
+  <g fill="#74C9F1">
+    <path d="M96 64L160 0V64Z" />
+    <path d="M32 128L96 64V128Z" />
+    <path d="M160 64V128H96Z" />
+    <path d="M96 128V192H160Z" />
+  </g>
+</svg>

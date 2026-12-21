@@ -1,0 +1,134 @@
+//! The [knowledge] settings: the MCP switch, each service's url and token, SharePoint, and the file
+//! server.
+
+use serde::{Deserialize, Serialize};
+
+use crate::routing::McpClient;
+
+/// Confluence, Jira, Bitbucket, Backlog, SharePoint and the file server, searched through the app's
+/// MCP server (see knowledge.rs).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Knowledge {
+    /// The MCP switch: registered in Claude Code's, OpenCode's and Kiro's user configs while on (also
+    /// while the app is not running); its own command changes it, like the routing switches.
+    pub mcp: bool,
+    /// Which of the three it is registered in while the MCP switch is on.
+    pub clients: McpClients,
+    pub confluence: SourceSettings,
+    pub jira: SourceSettings,
+    pub bitbucket: SourceSettings,
+    pub backlog: SourceSettings,
+    pub sharepoint: SharePoint,
+    pub smb: Smb,
+}
+
+/// A switch for each of Claude Code, OpenCode and Kiro: the search is registered in it while the MCP
+/// switch is on too (a click on its box in the MCP page's diagram; kept while the MCP switch is
+/// off, like the routing switches under the master switch).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct McpClients {
+    pub claude_code: bool,
+    pub opencode: bool,
+    pub kiro: bool,
+}
+
+impl Default for McpClients {
+    fn default() -> Self {
+        Self { claude_code: true, opencode: true, kiro: true }
+    }
+}
+
+impl McpClients {
+    pub fn get(self, client: McpClient) -> bool {
+        match client {
+            McpClient::ClaudeCode => self.claude_code,
+            McpClient::Opencode => self.opencode,
+            McpClient::Kiro => self.kiro,
+        }
+    }
+
+    pub fn set(&mut self, client: McpClient, on: bool) {
+        match client {
+            McpClient::ClaudeCode => self.claude_code = on,
+            McpClient::Opencode => self.opencode = on,
+            McpClient::Kiro => self.kiro = on,
+        }
+    }
+}
+
+/// SharePoint Online (and the OneDrive files its search finds), searched and read with the login
+/// session of the app's own login window (knowledge/sharepoint.rs). It has no token to keep: the
+/// session's cookies stay in memory, and the hidden window gets them anew when they are needed.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SharePoint {
+    /// Where it is served, e.g. "https://contoso.sharepoint.com"; empty = the default.
+    pub url: String,
+    /// The user connected it (a login in the window that worked): it is searched, and logged in to
+    /// again by itself. A connect switches it on; the settings page can only switch it off.
+    pub connected: bool,
+}
+
+pub const SHAREPOINT_URL: &str = "https://contoso.sharepoint.com";
+
+impl Default for SharePoint {
+    fn default() -> Self {
+        Self { url: SHAREPOINT_URL.into(), connected: false }
+    }
+}
+
+/// The file server, searched by file name (knowledge/smb.rs). There is nothing to connect: it is
+/// read with the user's own account.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Smb {
+    /// Searched while the MCP switch is on; its own command changes it (the diagram on the status
+    /// page), like the MCP switch.
+    pub enabled: bool,
+    /// The server's name, as in \\fileserver\share; empty = the default.
+    pub server: String,
+}
+
+pub const SMB_SERVER: &str = "fileserver";
+
+impl Default for Smb {
+    fn default() -> Self {
+        Self { enabled: true, server: SMB_SERVER.into() }
+    }
+}
+
+pub const CONFLUENCE_URL: &str = "https://atlassian.example.com/wiki";
+pub const JIRA_URL: &str = "https://atlassian.example.com/jira";
+pub const BITBUCKET_URL: &str = "https://atlassian.example.com/bitbucket";
+pub const BACKLOG_URL: &str = "https://example.backlog.com";
+
+impl Default for Knowledge {
+    fn default() -> Self {
+        let service = |url: &str| SourceSettings { url: url.into(), ..SourceSettings::default() };
+        Self {
+            mcp: false,
+            clients: McpClients::default(),
+            confluence: service(CONFLUENCE_URL),
+            jira: service(JIRA_URL),
+            bitbucket: service(BITBUCKET_URL),
+            backlog: service(BACKLOG_URL),
+            sharepoint: SharePoint::default(),
+            smb: Smb::default(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SourceSettings {
+    /// Where it is served, e.g. "https://atlassian.example.com/wiki"; empty = the default.
+    pub url: String,
+    /// A personal access token (Bitbucket: an HTTP access token; Backlog: an API key); empty = not
+    /// connected.
+    pub token: String,
+    /// The id of a token the app created after a login: revoked when the app creates the next
+    /// one. Empty when there is none (a token typed in is never revoked).
+    pub token_id: String,
+}

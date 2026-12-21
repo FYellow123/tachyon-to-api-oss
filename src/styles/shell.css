@@ -1,0 +1,262 @@
+/* ---------- shell ---------- */
+.tta-shell .mantine-AppShell-navbar,
+.tta-shell .mantine-AppShell-main {
+  background: transparent;
+  border: 0;
+}
+/* Only the right side scrolls, in its own scroller. The document must not: macOS stretches it at
+   the ends of a page, navigation included, even with nothing to scroll, unless it is hidden. The
+   open page fills the height, so the settings' save bar can sit at its foot.
+   In this scroller sticky offsets count from inside its padding (top bar, save bar).
+   The scrollbar's room is kept even with nothing to scroll: a page that grows past the window
+   must not push everything aside (Windows; macOS scrollbars float over the page). */
+html {
+  overflow: hidden;
+}
+.tta-shell .mantine-AppShell-main {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  outline: none; /* focused for the keyboard's scrolling (App.tsx) */
+}
+/* macOS: the title is out of the scroller, so nothing that happens in it can move the title.
+   The rubber band: at the end of a page only (markScroll in App.tsx). */
+html[data-title-bar="overlay"] {
+  --tta-topbar-height: 60.4px; /* its natural height: padding, and the title's line */
+}
+html[data-title-bar="overlay"] .tta-shell .mantine-AppShell-main {
+  padding-top: calc(var(--tta-topbar-height) + 12px);
+  overscroll-behavior-y: none;
+}
+html[data-title-bar="overlay"] .tta-shell .mantine-AppShell-main[data-bounce] {
+  overscroll-behavior-y: auto;
+}
+html[data-title-bar="overlay"] .tta-topbar {
+  position: fixed;
+  top: 0;
+  left: var(--app-shell-navbar-offset);
+  right: 0;
+  height: var(--tta-topbar-height);
+  margin: 0;
+}
+
+/* The navigation: a glass panel floating on the window's material. */
+.tta-nav {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  height: calc(100% - 16px);
+  margin: 8px 0 8px 8px;
+  padding: 14px 10px 12px;
+  border-radius: 18px;
+  background: var(--tta-panel);
+  box-shadow: inset 0 1px 0 var(--tta-rim-hi), 0 0 0 0.5px var(--tta-hairline), 0 6px 18px rgba(0, 0, 0, 0.06);
+}
+/* macOS: no title bar; the traffic lights sit at the top of the panel, and that strip drags the
+   window. The panel's margin 8 + radius 18 = WINDOW_RADIUS in startup.rs: the window's corner,
+   the panel's and the close button share one center. */
+html[data-title-bar="overlay"] .tta-nav {
+  padding-top: 48px;
+}
+.tta-drag {
+  display: none;
+}
+/* Out over the panel's 8px margin, so the window's very edge drags too. */
+html[data-title-bar="overlay"] .tta-drag {
+  display: block;
+  position: absolute;
+  top: -8px;
+  left: -8px;
+  right: 0;
+  height: 52px;
+}
+.tta-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px 10px;
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: -0.01em;
+}
+.tta-brand-mark {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+}
+/* The name over a group of items: what is about Tachyon as an API, and the company knowledge
+   search (MCP). */
+.tta-nav-group {
+  padding: 6px 12px 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--mantine-color-dimmed);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tta-nav-item + .tta-nav-group {
+  margin-top: 12px;
+}
+.tta-nav-pill {
+  position: absolute;
+  top: 0;
+  left: 10px;
+  right: 10px;
+  height: 42px;
+  border-radius: 13px;
+  background: var(--tta-glass);
+  box-shadow: inset 0 1px 0 var(--tta-rim-hi), 0 0 0 0.5px var(--tta-hairline), 0 2px 8px rgba(0, 0, 0, 0.08);
+  transition: transform 0.55s var(--tta-spring);
+  pointer-events: none;
+}
+.tta-nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 42px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 13px;
+  background: none;
+  color: var(--mantine-color-dimmed);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.25s;
+}
+.tta-nav-item:hover {
+  color: var(--mantine-color-text);
+}
+.tta-nav-item[aria-current="page"] {
+  color: var(--mantine-color-text);
+  font-weight: 600;
+}
+.tta-nav-item:focus-visible {
+  outline: 2px solid var(--tta-accent);
+  outline-offset: 1px;
+}
+.tta-nav-item svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  transition: transform 0.45s var(--tta-spring), color 0.25s;
+}
+.tta-nav-item[aria-current="page"] svg {
+  color: var(--tta-accent-text);
+  transform: scale(1.12);
+}
+.tta-nav-count {
+  margin-left: auto;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--mantine-primary-color-filled);
+  color: var(--mantine-primary-color-contrast);
+  font-size: 11.5px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  animation: tta-pop 0.45s var(--tta-spring);
+}
+.tta-nav-bottom {
+  margin-top: auto; /* takes the free space above it */
+}
+.tta-nav-foot {
+  padding: 8px 12px 0;
+  font-size: 12px;
+  color: var(--mantine-color-dimmed);
+}
+
+/* The page title stays at the top; what scrolls under it is blurred, fading out downwards
+   (macOS 26's scroll edge). On macOS it is also where the window is dragged. */
+.tta-topbar {
+  flex-shrink: 0; /* a tall page would squeeze it: the scroller has a fixed height */
+  position: sticky;
+  top: calc(-1 * var(--mantine-spacing-lg));
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  margin: calc(-1 * var(--mantine-spacing-lg)) calc(-1 * var(--mantine-spacing-lg)) 12px;
+  padding: var(--mantine-spacing-lg) var(--mantine-spacing-lg) 8px;
+}
+.tta-topbar::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -16px 0;
+  z-index: -1;
+  background: var(--tta-edge); /* about the window's own color: the title stays readable */
+  backdrop-filter: blur(16px) saturate(1.4);
+  -webkit-mask-image: linear-gradient(#000 55%, transparent);
+  mask-image: linear-gradient(#000 55%, transparent);
+  pointer-events: none;
+}
+/* macOS: the window's glass shows through, a backing would not match the strip above the
+   navigation. So none until something scrolls under the title, and then with no hard edge
+   against the navigation: it fades in over the padding left of the page. */
+html[data-title-bar="overlay"] .tta-topbar::before {
+  opacity: 0;
+  transition: opacity 0.2s;
+  -webkit-mask-image: linear-gradient(#000 55%, transparent), linear-gradient(90deg, transparent, #000 var(--mantine-spacing-lg));
+  mask-image: linear-gradient(#000 55%, transparent), linear-gradient(90deg, transparent, #000 var(--mantine-spacing-lg));
+  mask-composite: intersect;
+}
+html[data-title-bar="overlay"] [data-scrolled] .tta-topbar::before {
+  opacity: 1;
+}
+/* The title's text (Swap in App.tsx): it fades out, changes, and fades in. */
+.tta-swap {
+  transition: opacity 0.175s var(--tta-ease);
+}
+.tta-swap[data-out] {
+  opacity: 0;
+}
+.tta-health {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 14px 0 12px;
+  border-radius: 999px;
+  background: var(--tta-glass);
+  box-shadow: inset 0 1px 0 var(--tta-rim-hi), 0 0 0 0.5px var(--tta-hairline), 0 2px 8px rgba(0, 0, 0, 0.06);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.tta-dot {
+  position: relative;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--tta-dot);
+  flex-shrink: 0;
+  transition: background 0.3s;
+}
+.tta-dot[data-live]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--tta-dot);
+  animation: tta-ping 1.8s var(--tta-ease) infinite;
+}
+
+/* Pages stay mounted; showing one again replays this. */
+.tta-page {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  animation: tta-page-in 0.42s var(--tta-ease);
+}

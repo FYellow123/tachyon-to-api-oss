@@ -1,0 +1,48 @@
+/* ---------- the progress window of an update being installed (UpdateWindow.tsx) ---------- */
+.tta-update {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 18px;
+  padding: 0 34px;
+  overflow: hidden;
+  user-select: none;
+  cursor: default;
+}
+.tta-update-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 17px;
+  letter-spacing: -0.01em;
+}
+.tta-update-brand img {
+  width: 30px;
+  height: 30px;
+}
+.tta-update-body {
+  min-height: 62px;
+}
+/* The installer reports no percentage: a piece of the accent flows along the track.
+   Not ".tta-flow": that is the route map's SVG on the status page, which this rule squashed
+   into a 6px bar (1.0.2). */
+.tta-update-flow {
+  position: relative;
+  height: 6px;
+  margin-top: 14px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--mantine-color-text) 12%, transparent);
+}
+.tta-update-flow::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 38%;
+  border-radius: 3px;
+  background: var(--tta-accent);
+  animation: tta-update-flow 1.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+@keyframes tta-update-flow { from { transform: translateX(-100%); } to { transform: translateX(264%); } }

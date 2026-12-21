@@ -1,0 +1,347 @@
+//! Finding the clients' installations: Claude Code's native install, commands on PATH (and in the
+//! folders package managers use, which a GUI app's PATH may lack), editor extensions, and the
+//! desktop apps (Windows: the registry's uninstall entries; macOS: app bundles).
+
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+
+use super::places::Places;
+use super::{Installation, Kind};
+use crate::routing::Client;
+
+/// The editors whose extension folder may hold Claude Code: folder under ~, name, command.
+const EDITORS: [(&str, &str, &str); 5] = [
+    (".vscode", "VS Code", "code"),
+    (".vscode-insiders", "VS Code Insiders", "code-insiders"),
+    (".cursor", "Cursor", "cursor"),
+    (".windsurf", "Windsurf", "windsurf"),
+    (".kiro", "Kiro", "kiro"),
+];
+const EXTENSION_PREFIX: &str = "anthropic.claude-code-";
+const CLAUDE_NPM: &str = "@anthropic-ai/claude-code";
+const OPENCODE_NPM: &str = "opencode-ai";
+
+/// An entry of Windows' installed apps (see registry.rs); empty elsewhere.
+#[derive(Debug, Clone, Default)]
+pub(super) struct UninstallEntry {
+    /// Where the entry is, to see later whether it is gone.
+    pub key: String,
+    pub name: String,
+    pub publisher: Option<String>,
+    pub version: Option<String>,
+    pub location: Option<String>,
+    pub uninstall: Option<String>,
+    pub quiet_uninstall: Option<String>,
+}
+
+fn uninstall_entries() -> Vec<UninstallEntry> {
+    #[cfg(windows)]
+    return super::registry::entries();
+    #[cfg(not(windows))]
+    Vec::new()
+}
+
+/// Kiro (the IDE or the CLI) is installed: it gets the MCP server too (routing/mcp.rs). Kiro is
+/// not a client of its own: its agent only uses the models of the Kiro account, and Claude Code's
+/// extension inside it is found as Claude Code.
+pub fn kiro_installed(places: &Places) -> bool {
+    kiro_installed_with(places, &uninstall_entries())
+}
+
+pub(super) fn kiro_installed_with(places: &Places, entries: &[UninstallEntry]) -> bool {
+    // "Kiro" (the IDE) and "Kiro CLI" (its MSI); not another product whose name starts so.
+    let kiro = |name: &str| {
+        let name = name.trim().to_lowercase();
+        name == "kiro" || name.strip_prefix("kiro").is_some_and(|rest| rest.starts_with([' ', '-', '(']))
+    };
+    if entries.iter().any(|e| kiro(&e.name)) {
+        return true;
+    }
+    let mut files: Vec<PathBuf> = Vec::new();
+    // The IDE's user install, in case PATH lacks its command (the CLI's MSI folder is in
+    // places.path).
+    files.extend(places.local_app_data.iter().map(|d| d.join("Programs").join("Kiro").join("Kiro.exe")));
+    // macOS: the IDE and the CLI's app (its install script puts kiro-cli in ~/.local/bin too).
+    for dir in &places.applications {
+        files.push(dir.join("Kiro.app"));
+        files.push(dir.join("Kiro CLI.app"));
+    }
+    // The IDE's shell command and the CLI.
+    let names: &[&str] = if cfg!(windows) { &["kiro.cmd", "kiro.exe", "kiro-cli.exe"] } else { &["kiro", "kiro-cli"] };
+    for dir in &places.path {
+        files.extend(names.iter().map(|name| dir.join(name)));
+    }
+    files.iter().any(|f| f.exists())
+}
+
+/// How the client is installed (empty: not installed).
+pub fn detect(client: Client, places: &Places) -> Vec<Installation> {
+    detect_with(client, places, &uninstall_entries())
+}
+
+pub(super) fn detect_with(client: Client, places: &Places, entries: &[UninstallEntry]) -> Vec<Installation> {
+    match client {
+        Client::ClaudeCode => claude_code(places, entries),
+        Client::Opencode => opencode(places, entries),
+    }
+}
+
+/// The config and history "delete them too" removes, as far as they exist.
+pub fn data_paths(client: Client, places: &Places) -> Vec<PathBuf> {
+    let paths = match client {
+        Client::ClaudeCode => {
+            let mut paths = vec![places.claude_dir.clone()];
+            // In the home folder, or in $CLAUDE_CONFIG_DIR: then it goes with the folder.
+            if !places.claude_json.starts_with(&places.claude_dir) {
+                paths.push(places.claude_json.clone());
+            }
+            paths
+        }
+        Client::Opencode => {
+            let mut paths: Vec<PathBuf> =
+                [&places.xdg_config, &places.xdg_data, &places.xdg_state, &places.xdg_cache].iter().map(|d| d.join("opencode")).collect();
+            // The desktop app's own data.
+            for base in [places.app_data.as_ref(), places.local_app_data.as_ref()].into_iter().flatten() {
+                paths.push(base.join("ai.opencode.desktop"));
+            }
+            if cfg!(target_os = "macos") {
+                let library = places.home.join("Library");
+                for sub in ["Application Support", "Caches", "Logs"] {
+                    paths.push(library.join(sub).join("ai.opencode.desktop"));
+                }
+            }
+            paths
+        }
+    };
+    paths.into_iter().filter(|p| p.exists()).collect()
+}
+
+fn claude_code(places: &Places, entries: &[UninstallEntry]) -> Vec<Installation> {
+    let mut found = Vec::new();
+    let launcher = places.claude_launcher();
+    if launcher.exists() {
+        let mut native = Installation::new(Kind::Native, &launcher);
+        native.version = newest_version(&places.claude_share().join("versions"));
+        native.removes = existing(&[launcher.clone(), places.claude_share()]);
+        found.push(native);
+    }
+    let skip = [launcher];
+    found.extend(commands("claude", CLAUDE_NPM, places, &skip));
+    found.extend(extensions(places));
+    found.extend(claude_desktop(places, entries));
+    found
+}
+
+fn opencode(places: &Places, entries: &[UninstallEntry]) -> Vec<Installation> {
+    let desktop = opencode_desktop(places, entries);
+    // A command inside the desktop app's folder belongs to the app.
+    let skip: Vec<PathBuf> = desktop.iter().map(|d| PathBuf::from(&d.path)).collect();
+    let mut found = desktop;
+    found.extend(commands("opencode", OPENCODE_NPM, places, &skip));
+    found
+}
+
+/// The `name` commands on PATH and in the package managers' folders, one per file; none under
+/// `skip` (files or folders).
+fn commands(name: &str, npm_package: &str, places: &Places, skip: &[PathBuf]) -> Vec<Installation> {
+    let files: &[String] =
+        &if cfg!(windows) { vec![format!("{name}.exe"), format!("{name}.cmd")] } else { vec![name.to_string()] };
+    let skip: Vec<String> = skip.iter().map(|p| key(p)).collect();
+    let mut seen = HashSet::new();
+    let mut found = Vec::new();
+    for dir in &places.path {
+        if !seen.insert(key(dir)) {
+            continue;
+        }
+        for file in files {
+            let path = dir.join(file);
+            let path_key = key(&path);
+            if !path.is_file() || skip.iter().any(|s| path_key == *s || path_key.starts_with(&format!("{s}/"))) {
+                continue;
+            }
+            let (kind, version) = classify(&path, npm_package);
+            let mut installation = Installation::new(kind, &path);
+            installation.version = version;
+            installation.command = uninstall_command(name, kind).map(String::from);
+            found.push(installation);
+        }
+    }
+    // A command is often in a folder twice under two names (claude.exe and claude.cmd are
+    // different files, though): keep one per kind, the first.
+    let mut kinds = HashSet::new();
+    found.retain(|i| i.kind == Kind::Other || kinds.insert(i.kind));
+    found
+}
+
+/// A path for comparisons: forward slashes, no trailing one, lowercase on Windows.
+fn key(path: &Path) -> String {
+    let text = path.to_string_lossy().replace('\\', "/").trim_end_matches('/').to_string();
+    if cfg!(windows) { text.to_lowercase() } else { text }
+}
+
+/// Which package manager a command belongs to, and the package's version when it shows.
+fn classify(path: &Path, npm_package: &str) -> (Kind, Option<String>) {
+    // macOS / Linux: the command is a symlink into the package manager's folders.
+    let resolved = if cfg!(unix) { std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf()) } else { path.to_path_buf() };
+    let text = key(&resolved).to_lowercase();
+    // npm puts a shim next to node_modules (Windows) or a link into lib/node_modules.
+    let npm_dir = path.parent().map(|d| d.join("node_modules").join(npm_package)).filter(|d| d.is_dir());
+    let npm_dir = npm_dir.or_else(|| path.parent()?.parent().map(|d| d.join("lib").join("node_modules").join(npm_package)).filter(|d| d.is_dir()));
+    if npm_dir.is_some() || text.contains("/node_modules/") {
+        let version = npm_dir.and_then(|d| package_version(&d.join("package.json")));
+        return (Kind::Npm, version);
+    }
+    let kind = if text.contains("/microsoft/winget/") {
+        Kind::Winget
+    } else if text.contains("/scoop/") {
+        Kind::Scoop
+    } else if text.contains("/chocolatey/") {
+        Kind::Chocolatey
+    } else if text.contains("/caskroom/") || text.contains("/cellar/") || text.starts_with("/opt/homebrew/") || text.contains("/linuxbrew/") {
+        Kind::Homebrew
+    } else if text.contains("/.opencode/bin/") {
+        Kind::Script
+    } else {
+        Kind::Other
+    };
+    (kind, None)
+}
+
+fn package_version(file: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(file).ok()?;
+    let data: serde_json::Value = serde_json::from_str(&text).ok()?;
+    data["version"].as_str().map(String::from)
+}
+
+/// The command that uninstalls a client installed some way the app does not uninstall itself.
+fn uninstall_command(name: &str, kind: Kind) -> Option<&'static str> {
+    let claude = name == "claude";
+    Some(match kind {
+        Kind::Npm if claude => "npm uninstall -g @anthropic-ai/claude-code",
+        Kind::Npm => "npm uninstall -g opencode-ai",
+        Kind::Winget if claude => "winget uninstall Anthropic.ClaudeCode",
+        Kind::Homebrew if claude => "brew uninstall --cask claude-code",
+        Kind::Homebrew => "brew uninstall opencode",
+        Kind::Scoop if !claude => "scoop uninstall opencode",
+        Kind::Chocolatey if !claude => "choco uninstall opencode",
+        Kind::Script => "rm -rf ~/.opencode",
+        _ => return None,
+    })
+}
+
+/// The newest version among the names in `dir` (Claude Code keeps a file per version).
+fn newest_version(dir: &Path) -> Option<String> {
+    let names = std::fs::read_dir(dir).ok()?.flatten().filter_map(|e| e.file_name().into_string().ok());
+    names.filter_map(|name| Some((semver::Version::parse(&name).ok()?, name))).max().map(|(_, name)| name)
+}
+
+/// Claude Code's extension in each editor that has it (the newest version; VS Code keeps an
+/// uninstalled one until it restarts, listed in .obsolete).
+fn extensions(places: &Places) -> Vec<Installation> {
+    let mut found = Vec::new();
+    for (folder, editor, cli) in EDITORS {
+        let dir = places.home.join(folder).join("extensions");
+        let Ok(entries) = std::fs::read_dir(&dir) else { continue };
+        let obsolete: serde_json::Value = std::fs::read_to_string(dir.join(".obsolete"))
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default();
+        let newest = entries
+            .flatten()
+            .filter_map(|e| e.file_name().into_string().ok())
+            .filter(|name| name.starts_with(EXTENSION_PREFIX) && obsolete.get(name).is_none())
+            .filter_map(|name| {
+                // anthropic.claude-code-2.1.314-win32-x64
+                let version = name[EXTENSION_PREFIX.len()..].split('-').next()?.to_string();
+                Some((semver::Version::parse(&version).ok()?, version, name))
+            })
+            .max();
+        if let Some((_, version, name)) = newest {
+            let mut installation = Installation::new(Kind::Extension, &dir.join(name));
+            installation.version = Some(version);
+            installation.editor = Some(editor.into());
+            installation.command = Some(format!("{cli} --uninstall-extension anthropic.claude-code"));
+            found.push(installation);
+        }
+    }
+    found
+}
+
+/// The Claude desktop app: Windows' MSIX package or Squirrel install, or Claude.app.
+fn claude_desktop(places: &Places, entries: &[UninstallEntry]) -> Option<Installation> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Some(local) = &places.local_app_data {
+        candidates.push(local.join("AnthropicClaude").join("claude.exe"));
+        if let Ok(packages) = std::fs::read_dir(local.join("Packages")) {
+            candidates.extend(packages.flatten().filter(|e| e.file_name().to_string_lossy().starts_with("Claude_")).map(|e| e.path()));
+        }
+    }
+    candidates.extend(places.applications.iter().map(|d| d.join("Claude.app")));
+    let path = candidates.into_iter().find(|p| p.exists()).or_else(|| {
+        let entry = entries.iter().find(|e| e.name == "Claude" && e.publisher.as_deref().is_some_and(|p| p.contains("Anthropic")))?;
+        Some(PathBuf::from(entry.location.clone().unwrap_or_else(|| entry.key.clone())))
+    })?;
+    Some(Installation::new(Kind::ClaudeDesktop, &path))
+}
+
+/// The OpenCode desktop app: its uninstall entry (Windows) or OpenCode*.app (macOS).
+fn opencode_desktop(places: &Places, entries: &[UninstallEntry]) -> Vec<Installation> {
+    let mut found = Vec::new();
+    for entry in entries.iter().filter(|e| e.name.to_lowercase().starts_with("opencode")) {
+        let uninstaller = entry.quiet_uninstall.clone().or_else(|| entry.uninstall.as_ref().map(|u| format!("{u} /S")));
+        let folder = entry.location.clone().filter(|l| !l.is_empty()).or_else(|| {
+            let exe = program_of(entry.uninstall.as_deref()?)?;
+            Some(Path::new(&exe).parent()?.display().to_string())
+        });
+        let Some(folder) = folder else { continue };
+        let mut installation = Installation::new(Kind::Desktop, Path::new(&folder));
+        installation.version = entry.version.clone().or_else(|| entry.name.split_whitespace().nth(1).map(String::from));
+        installation.removable = uninstaller.is_some();
+        // The updater's copy of the installer (some 260 MB) outlives the app's own uninstaller.
+        let updater = places.local_app_data.as_ref().map(|d| d.join("@opencodedesktop-updater"));
+        // Its folder, unless the entry names some wider one (its uninstaller deletes it anyway).
+        let own = Some(PathBuf::from(&folder)).filter(|f| f.file_name().is_some_and(|n| n.to_string_lossy().to_lowercase().contains("opencode")));
+        installation.removes = existing(&[own, updater].into_iter().flatten().collect::<Vec<_>>());
+        installation.uninstaller = uninstaller;
+        installation.key = Some(entry.key.clone());
+        found.push(installation);
+    }
+    for dir in &places.applications {
+        let Ok(apps) = std::fs::read_dir(dir) else { continue };
+        for app in apps.flatten() {
+            let name = app.file_name().to_string_lossy().to_string();
+            if name.starts_with("OpenCode") && name.ends_with(".app") {
+                let mut installation = Installation::new(Kind::Desktop, &app.path());
+                installation.version = bundle_version(&app.path());
+                installation.removes = vec![app.path().display().to_string()];
+                found.push(installation);
+            }
+        }
+    }
+    found
+}
+
+fn existing(paths: &[PathBuf]) -> Vec<String> {
+    paths.iter().filter(|p| p.exists()).map(|p| p.display().to_string()).collect()
+}
+
+/// CFBundleShortVersionString of an app bundle with an XML Info.plist.
+fn bundle_version(app: &Path) -> Option<String> {
+    let plist = std::fs::read_to_string(app.join("Contents").join("Info.plist")).ok()?;
+    let re = regex::Regex::new(r"<key>CFBundleShortVersionString</key>\s*<string>([^<]+)</string>").ok()?;
+    Some(re.captures(&plist)?[1].trim().to_string())
+}
+
+/// The program of a command line: the quoted first part, else up to ".exe".
+pub(super) fn program_of(command: &str) -> Option<String> {
+    let command = command.trim();
+    if let Some(rest) = command.strip_prefix('"') {
+        return rest.split('"').next().map(String::from);
+    }
+    let lower = command.to_ascii_lowercase(); // same byte offsets as `command`
+    let end = lower.find(".exe").map(|i| i + 4).unwrap_or(command.find(' ').unwrap_or(command.len()));
+    Some(command[..end].to_string()).filter(|p| !p.is_empty())
+}
+
+#[cfg(test)]
+mod tests;

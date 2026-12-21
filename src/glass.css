@@ -1,0 +1,23 @@
+/* Liquid glass look: what Mantine's theme cannot express (the glass panels, motion, the flow
+   diagram). Colors come from the --tta-* variables in theme.ts (light and dark).
+
+   The window: where the system has a material under it (html[data-material], set in main.tsx from
+   what startup.rs tells the page), the page leaves its background transparent and the material
+   shows through: macOS Liquid Glass ("glass"; vibrancy before macOS 26), Windows 11 Mica ("mica").
+   Elsewhere (Windows 10, a browser) the page paints --tta-bg itself.
+
+   The text stays sharp on Windows: no backdrop-filter, will-change or transform on anything that
+   stays on screen with text in it (WebView2 then draws it greyscale instead of ClearType, see
+   pitfalls.md). Tiles are translucent fills over the material; only what floats over the content
+   (popovers, the drawer, the save bar, the title bar's scroll edge) blurs what is under it.
+   backdrop-filter is written without -webkit-: with both, Vite's minifier kept only the prefixed
+   one, which Chromium ignores (it adds the prefix for Safari itself). */
+
+@import "./styles/base.css";
+@import "./styles/shell.css";
+@import "./styles/tiles.css";
+@import "./styles/motion.css";
+@import "./styles/status.css";
+@import "./styles/pages.css";
+@import "./styles/animations.css";
+@import "./styles/update.css";
