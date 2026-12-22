@@ -173,7 +173,7 @@ fn codex_desktop(places: &Places, entries: &[UninstallEntry]) -> Vec<Installatio
         found.push(installation);
     }
     for app in places.applications.iter().flat_map(|dir| ["ChatGPT.app", "Codex.app"].map(|name| dir.join(name))) {
-        if app.join("Contents").join("Resources").join("codex").exists() {
+        if codex::in_bundle(&app).is_some() {
             let mut installation = Installation::new(Kind::Desktop, &app);
             installation.version = bundle_version(&app);
             installation.removes = vec![app.display().to_string()];

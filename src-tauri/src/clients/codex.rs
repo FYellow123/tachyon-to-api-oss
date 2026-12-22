@@ -241,12 +241,19 @@ fn uninstall_command_line(places: &Places) -> Result<(), Problem> {
     remove_all(&[root])
 }
 
+/// Codex in OpenAI's desktop app on a Mac: a package of its own in the bundle (26.1215), or the
+/// program itself (older ones).
+pub(super) fn in_bundle(app: &Path) -> Option<PathBuf> {
+    let resources = app.join("Contents").join("Resources");
+    [resources.join("codex-cli").join("bin").join("codex"), resources.join("codex")].into_iter().find(|program| program.is_file())
+}
+
 /// The program of an installation.
 fn program(installation: &Installation) -> Option<PathBuf> {
     let path = PathBuf::from(&installation.path);
     let program = match installation.kind {
         Kind::Desktop if cfg!(windows) => path.join("app").join("resources").join(exe()),
-        Kind::Desktop => path.join("Contents").join("Resources").join(exe()),
+        Kind::Desktop => in_bundle(&path)?,
         // bin/windows-x86_64/codex.exe
         Kind::Extension => std::fs::read_dir(path.join("bin")).ok()?.flatten().map(|e| e.path().join(exe())).find(|p| p.exists())?,
         _ => path,

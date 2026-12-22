@@ -257,6 +257,26 @@ fn codex_is_found_however_it_is_installed() {
     std::fs::remove_dir_all(&root).unwrap();
 }
 
+/// The ChatGPT app on a Mac, with Codex where a release has it; an older one has none.
+#[test]
+fn codex_is_found_in_the_chatgpt_app() {
+    let root = crate::testing::temp_dir("detect-codex-app");
+    let places = Places::under(&root);
+    let app = places.applications[0].join("ChatGPT.app");
+    let resources = app.join("Contents").join("Resources");
+    std::fs::create_dir_all(resources.join("codex-cli").join("bin")).unwrap();
+    assert!(detect_with(Client::Codex, &places, &[]).is_empty());
+    for program in [resources.join("codex-cli").join("bin").join("codex"), resources.join("codex")] {
+        std::fs::write(&program, "").unwrap();
+        let found = detect_with(Client::Codex, &places, &[]);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!((found[0].kind, found[0].path.as_str()), (Kind::Desktop, app.display().to_string().as_str()));
+        assert_eq!(super::codex::in_bundle(&app), Some(program.clone()));
+        std::fs::remove_file(&program).unwrap();
+    }
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
 /// OpenAI's own installer: a folder of links into Codex's folder on Windows.
 #[cfg(windows)]
 #[test]

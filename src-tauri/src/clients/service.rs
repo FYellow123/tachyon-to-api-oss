@@ -119,26 +119,28 @@ fn connected(port: u16) -> std::io::Result<bool> {
     }))
 }
 
+/// Not netstat: started by an app that is not Apple's, it leaves the connections out on
+/// macOS 27.2 and still ends well.
 #[cfg(not(windows))]
 fn connected(port: u16) -> std::io::Result<bool> {
     // The full path: an app's PATH on a Mac is short.
-    let program = if cfg!(target_os = "macos") { "/usr/sbin/netstat" } else { "netstat" };
-    let out = std::process::Command::new(program).args(["-an", "-p", "tcp"]).output()?;
-    if !out.status.success() {
-        return Err(std::io::Error::other(String::from_utf8_lossy(&out.stderr).trim().to_string()));
+    let program = if cfg!(target_os = "macos") { "/usr/sbin/lsof" } else { "lsof" };
+    // -w: no warnings among the errors.
+    let out = std::process::Command::new(program).args(["-nPw", &format!("-iTCP:{port}"), "-sTCP:ESTABLISHED", "-Fn"]).output()?;
+    let errors = String::from_utf8_lossy(&out.stderr);
+    // It ends with 1 when it finds none, too: only then without a word.
+    if !out.status.success() && !errors.trim().is_empty() {
+        return Err(std::io::Error::other(errors.trim().to_string()));
     }
     Ok(listed(&String::from_utf8_lossy(&out.stdout), port))
 }
 
-/// netstat on a Mac lists an open connection to `port`:
-/// `tcp4       0      0  127.0.0.1.49374        127.0.0.1.61234        ESTABLISHED`.
+/// lsof lists an open connection to `port` of this PC, not one to the same port of another:
+/// `n127.0.0.1:49374->127.0.0.1:61234`.
 #[cfg(any(test, not(windows)))]
-fn listed(netstat: &str, port: u16) -> bool {
-    let port = format!(".{port}");
-    netstat.lines().any(|line| {
-        let columns: Vec<&str> = line.split_whitespace().collect();
-        columns.len() >= 6 && columns[3].ends_with(&port) && columns[5] == "ESTABLISHED"
-    })
+fn listed(lsof: &str, port: u16) -> bool {
+    let port = format!(":{port}");
+    lsof.lines().filter_map(|line| line.strip_prefix('n')?.split_once("->")).any(|(here, _)| here.ends_with(&port))
 }
 
 #[cfg(windows)]
@@ -242,15 +244,11 @@ mod tests {
     }
 
     #[test]
-    fn netstat_on_a_mac() {
-        let out = "Active Internet connections (including servers)\n\
-            Proto Recv-Q Send-Q  Local Address          Foreign Address        (state)\n\
-            tcp4       0      0  127.0.0.1.49374        127.0.0.1.61234        ESTABLISHED\n\
-            tcp4       0      0  127.0.0.1.61234        127.0.0.1.49374        ESTABLISHED\n\
-            tcp4       0      0  127.0.0.1.8787         127.0.0.1.50000        TIME_WAIT\n\
-            tcp4       0      0  127.0.0.1.50001        *.*                    LISTEN\n";
-        assert!(listed(out, 49374));
-        assert!(!listed(out, 9374) && !listed(out, 8787) && !listed(out, 50001));
+    fn lsof_on_a_mac() {
+        let out = "p501\nf21\nn127.0.0.1:49374->127.0.0.1:61234\nf22\nn192.168.1.2:50001->203.0.113.7:8787\nf23\nn[::1]:4096->[::1]:50002\n";
+        assert!(listed(out, 49374) && listed(out, 4096));
+        assert!(!listed(out, 9374) && !listed(out, 8787) && !listed(out, 61234));
+        assert!(!listed("", 49374));
     }
 
     #[tokio::test]

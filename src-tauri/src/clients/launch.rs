@@ -9,7 +9,9 @@
 //! - With the launcher gone, the client is not in the app's process tree (ending the app in the
 //!   Task Manager ends its tree).
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(windows)]
+use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
 use super::{codex, detect, Kind, Places};
