@@ -2,21 +2,22 @@
 
 [English](README.md) | [日本語](README.ja.md) | 中文
 
-Tachyon to API 让 **Claude Code** 和 **OpenCode** 把 Tachyon GenAI 工作区的网页聊天当作模型来用。它是一个常驻 Windows 和 macOS 托盘的应用（Rust + Tauri 2，界面用 React），在你的电脑上提供 **Anthropic Messages API**（`/v1/messages`），并用你自己的登录把每个请求转给 Tachyon。一个开关就能让 Claude Code 或 OpenCode 连到它，关掉时把它们的设置恢复原样。
+Tachyon to API 让 **Claude Code**、**Codex** 和 **OpenCode** 把 Tachyon GenAI 工作区的网页聊天当作模型来用。它是一个常驻 Windows 和 macOS 托盘的应用（Rust + Tauri 2，界面用 React），在你的电脑上提供 **Anthropic Messages API**（`/v1/messages`）和供 Codex 使用的 Responses API，并用你自己的登录把每个请求转给 Tachyon。一个开关就能让 Claude Code、Codex 或 OpenCode 连到它，关掉时把它们的设置恢复原样。
 
 ```
-Claude Code / OpenCode ──/v1/messages──▶ Tachyon to API (127.0.0.1:8787) ──▶ Tachyon
+Claude Code / Codex / OpenCode ──▶ Tachyon to API (127.0.0.1:8787) ──▶ Tachyon
 ```
 
 > **非官方项目。** 本项目不是 Tachyon 的提供方开发、认可或支持的。它使用的是 Tachyon 网页应用用的同一套 Web API，这套接口随时可能变化。请只在你所在组织的规定和 Tachyon 的使用条款允许时使用。
 
 ## 功能
 
-- Claude Code 的 `/model` 和 OpenCode 的模型列表里出现 Tachyon 的聊天模型，可以选 effort
+- Claude Code 和 Codex 的 `/model`、OpenCode 的模型列表里出现 Tachyon 的聊天模型，可以选 effort
+- Claude Code 和 Codex 自己不登录也能用；已经登录的，保留登录和原有的模型，只把 Tachyon 的模型加进列表（[Codex](docs/clients.zh-CN.md#codex) 支持命令行版、桌面版和编辑器扩展）
 - 工具调用（在普通聊天上模拟）、文件附件（图片、PDF、Office 文件）、联网搜索、`stop_sequences`、流式和非流式回复
 - 同一个对话的各轮复用同一个 Tachyon 对话，每轮只发新增的部分
-- 路由开关：改写并恢复 Claude Code 和 OpenCode 的设置；应用意外消失时由看门狗恢复
-- 公司代理：Windows 和 macOS 上的 WPAD / PAC 自动发现、407 代理认证
+- 路由开关：改写并恢复 Claude Code、Codex 和 OpenCode 的设置；应用意外消失时由看门狗恢复
+- 公司代理：Windows 和 macOS 上的 WPAD / PAC 自动发现、代理返回 407 时自动重试
 - MCP 服务（`/mcp`）：搜索和读取 Confluence、Jira、Bitbucket（Data Center）、Backlog、SharePoint 和 SMB 文件服务器
 - 用系统 WebView 登录（公司 SSO）、请求日志、用量页、Trace 日志、英 / 日 / 中三语界面
 
@@ -45,7 +46,7 @@ cargo test              # 测试离线运行，对接的是一个假的 Tachyon
 
 1. 在 **设置 → 高级 → Tachyon** 里，把 **工作区** 改成你的 Tachyon 工作区 ID（默认的 `your_workspace` 只是占位值）。如果你的 Tachyon 不在默认地址，也改一下地址。
 2. 在登录窗口里登录 Tachyon（没登录时应用会打开它；**状态** 页也有登录按钮）。
-3. 在 **状态** 页打开 Claude Code 或 OpenCode 的开关，然后新开一个 `claude` 或 `opencode` 会话。
+3. 在 **状态** 页打开 Claude Code、Codex 或 OpenCode 的开关，然后新开一个 `claude`、`codex` 或 `opencode` 会话。
 4. 可选：要搜索公司知识，先在 **设置 → 高级 → Confluence、Jira、Bitbucket、Backlog、SharePoint 的地址** 里填好地址，再到 **连接** 页逐个连接。
 
 设置保存在应用配置目录（`io.github.fyellow123.tachyon-to-api`）的 `config.toml` 里；代理默认监听 `127.0.0.1:8787`。
@@ -54,9 +55,9 @@ cargo test              # 测试离线运行，对接的是一个假的 Tachyon
 
 | 页面 | 内容 |
 |---|---|
-| [快速上手](docs/quick-start.zh-CN.md) | 从第一次启动到在 Claude Code / OpenCode 里选模型 |
+| [快速上手](docs/quick-start.zh-CN.md) | 从第一次启动到在 Claude Code / Codex / OpenCode 里选模型 |
 | [使用应用](docs/using-the-app.zh-CN.md) | 托盘图标、登录、主窗口、通知 |
-| [Claude Code 和 OpenCode](docs/clients.zh-CN.md) | 路由开关、安装客户端、默认模型和 effort |
+| [Claude Code、Codex 和 OpenCode](docs/clients.zh-CN.md) | 路由开关、安装客户端、默认模型和 effort |
 | [在公司代理后面使用](docs/company-proxy.zh-CN.md) | 应用怎么找到代理、407 错误 |
 | [文件、联网和回复语言](docs/files-and-web.zh-CN.md) | 附件、联网搜索和抓取 |
 | [公司知识搜索](docs/knowledge-search.zh-CN.md) | 通过 MCP 搜索 Confluence、Jira、Bitbucket、Backlog、SharePoint 和文件服务器 |
