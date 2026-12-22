@@ -4,7 +4,7 @@ English | [日本語](files-and-web.ja.md) | [中文](files-and-web.zh-CN.md) ·
 
 ## Attaching files
 
-The formats Tachyon's web chat can upload are supported: png, jpg, jpeg, gif, webp, pdf, pptx, xlsx, docx, md, txt and csv (images up to 20 MB, other files up to 50 MB, at most 10 per message). In Claude Code or OpenCode, just ask as usual, for example "read `C:\docs\spec.docx`" (macOS: "read `~/Documents/spec.docx`"):
+The formats Tachyon's web chat can upload are supported: png, jpg, jpeg, gif, webp, pdf, pptx, xlsx, docx, md, txt and csv (images up to 20 MB, other files up to 50 MB, at most 10 per message). In Claude Code, Codex or OpenCode, just ask as usual, for example "read `C:\docs\spec.docx`" (macOS: "read `~/Documents/spec.docx`"):
 
 | Case | What happens |
 |---|---|
@@ -35,7 +35,7 @@ Just ask, for example "look up the source of xxx on GitHub" or "what is the late
 
 ## The reply language
 
-The app does not steer the reply language: the prompt sent to the model contains no instruction about language, and the app does not look at which language you write in. The language of the reply is decided by the instructions Claude Code or OpenCode send, and by Tachyon's own system prompt.
+The app does not steer the reply language: the prompt sent to the model contains no instruction about language, and the app does not look at which language you write in. The language of the reply is decided by the instructions Claude Code, Codex or OpenCode send, and by Tachyon's own system prompt.
 
 - To fix the reply language, set it in the client: Claude Code's `language` setting (`"language"` in `settings.json`, for example `"English"`), or a line in an instruction file such as CLAUDE.md or AGENTS.md. These instructions are passed to the model unchanged.
 - Tachyon's own system prompt leans towards Japanese: when the client sets no language, questions in Chinese or English are often answered in Japanese. Even with `language` set in Claude Code, a question written in Japanese may still be answered in Japanese.

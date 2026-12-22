@@ -6,7 +6,7 @@
 
 ## 应用怎么找到代理
 
-- **公司代理由应用自己找**：设置了环境变量 `HTTPS_PROXY` / `HTTP_PROXY` 时用它指定的代理，否则用系统的代理设置。这也包括系统自己找到的代理：Windows 的**自动检测设置**或设置脚本，macOS 的**自动发现代理**或**自动配置代理**。Claude Code 和 OpenCode 自己不会这样做；应用为它们设置的内容见 [Claude Code](#claude-code) 和 [OpenCode](#opencode)。
+- **公司代理由应用自己找**：设置了环境变量 `HTTPS_PROXY` / `HTTP_PROXY` 时用它指定的代理，否则用系统的代理设置。这也包括系统自己找到的代理：Windows 的**自动检测设置**或设置脚本，macOS 的**自动发现代理**或**自动配置代理**。Claude Code 和 OpenCode 自己不会这样做；Codex 也只做到一部分；应用为它们设置的内容见 [Claude Code](#claude-code)、[Codex](#codex) 和 [OpenCode](#opencode)。
 - **公司代理有时会返回 407**：代理返回 407 期间，应用发出的每个请求都会重试约 1 分钟；一直失败的话，客户端会收到 502。
 
 ## Claude Code
@@ -17,6 +17,13 @@ Claude Code 和 OpenCode 只认环境变量 `HTTPS_PROXY` / `HTTP_PROXY` 里的�
 - `settings.json` 里的值会取代只在某一个终端里设置的 `NO_PROXY`。想在 Claude Code 里也生效的条目，请放进电脑的环境变量或 `settings.json`，应用会保留它们。
 - **把系统找到的代理告诉 Claude Code。** `settings.json` 和电脑的环境变量里都没有代理变量时（macOS 上指应用启动时带的环境变量；只写在 `~/.zshrc` 这类 shell 配置里的变量应用看不到，`settings.json` 里的值会取代它），应用还会把系统设置给出的代理写进 `HTTPS_PROXY` 和 `HTTP_PROXY`。这样 Claude Code 的 `WebFetch`、它自己的更新，以及它在 shell 里运行的 `git`、`curl` 等命令就能访问外网。你自己在 `settings.json` 里设置的代理不会被改动。
 - 应用每 10 分钟重新查一次，所以换到另一个网络后，新开的会话会用那个网络的代理（或者不用代理）。已经打开的会话保持启动时的代理：换网络后请开一个新会话。
+
+## Codex
+
+- 聊天，以及发给 Codex 自己的模型的请求，都经过本应用，不需要代理；Codex 访问本机时总是直连。
+- **把系统找到的代理告诉 Codex**，供它自己发的请求（登录、插件）和它在 shell 里运行的 `git`、`curl` 等命令使用。Codex 路由期间，或注册了应用的 [MCP 服务](knowledge-search.zh-CN.md#mcp-开关)期间，应用会把 `HTTPS_PROXY` 和 `HTTP_PROXY` 写进 `~/.codex/.env`。应用每 10 分钟重新查一次；网络不需要代理时、两个开关都关掉时、退出应用时，会把它们去掉。文件里的其他行保持原样。
+- **Codex 只在启动时读这个文件**：换网络后，请重新启动已经打开的 Codex。
+- **你自己设置的代理不会被改动**：`.env` 里的，或电脑环境变量里的。
 
 ## OpenCode
 

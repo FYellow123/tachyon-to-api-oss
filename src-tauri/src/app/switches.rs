@@ -6,6 +6,7 @@ use tauri::{AppHandle, Manager};
 
 use super::account::refresh_choices;
 use super::{note, note_error, notify, publish, App, Routing};
+use crate::clients::{codex_own, Places};
 use crate::routing::{self, Client, McpClient, Router};
 use crate::problem::Problem;
 use crate::server;
@@ -28,21 +29,31 @@ async fn routing_target(app: &AppHandle, url: &str) -> routing::Target {
 
 async fn target_with(app: &AppHandle, url: &str, models: Vec<String>, info: std::collections::HashMap<String, serde_json::Value>) -> routing::Target {
     let state = app.state::<App>();
-    let (key, default_model, default_effort) = {
+    let (api_key, default_model, default_effort) = {
         let cfg = state.cfg();
-        (routing::client_key(&cfg.server.api_key), cfg.models.default.clone(), cfg.effort.default.clone())
+        (cfg.server.api_key.clone(), cfg.models.default.clone(), cfg.effort.default.clone())
     };
-    // The system is asked for the proxy: off the async threads (it can take seconds).
-    let proxy = tokio::task::spawn_blocking(crate::net::for_clients).await.unwrap_or_default();
+    // What Codex has of its own is asked for only while it is there: it may have to be run.
+    let has_codex = state.installed(Client::Codex);
+    // The system is asked for the proxy: off the async threads (it can take seconds). Claude
+    // Code's login is looked for in its files (on a Mac, in the keychain).
+    let asked = tokio::task::spawn_blocking(move || {
+        let codex = Places::for_user().filter(|_| has_codex).map(|places| codex_own(&places));
+        (crate::net::for_clients(), routing::claude_own(), codex.unwrap_or_default())
+    });
+    let (proxy, claude, codex) = asked.await.unwrap_or_default();
     routing::Target {
         url: url.to_string(),
-        key,
+        key: routing::client_key(&api_key),
+        api_key,
         default_model,
         default_effort,
         models,
         info,
         language: i18n::ui_language(),
         proxy,
+        claude,
+        codex,
     }
 }
 
@@ -51,6 +62,8 @@ async fn target_with(app: &AppHandle, url: &str, models: Vec<String>, info: std:
 /// - Claude Code has the app's MCP server but is not routed: its requests to this PC still must
 ///   not go to a proxy (Router::apply_local). Taken back when the MCP server is not registered
 ///   any more; routing sets the same keys itself.
+/// - Codex is routed or has the MCP server: its `.env` names the proxy the system finds
+///   (Router::follow_codex_env). One that is open keeps what it started with.
 /// - OpenCode is routed or has the MCP server: its background service is given the proxy the
 ///   system finds (Router::follow_opencode_service; app/opencode.rs restarts a running one).
 pub(super) async fn keep_proxy_keys(app: &AppHandle) {
@@ -59,9 +72,10 @@ pub(super) async fn keep_proxy_keys(app: &AppHandle) {
     let Some(router) = state.router.as_ref() else { return };
     let registered = state.status().knowledge.registered.clone();
     let claude = registered.contains(&McpClient::ClaudeCode);
-    let opencode = state.installed(Client::Opencode)
-        && (registered.contains(&McpClient::Opencode) || router.routed().contains(&Client::Opencode));
-    let target = match routing.url().filter(|_| (claude || opencode) && state.running()) {
+    let routed = router.routed();
+    let ours = |client: Client| state.installed(client) && (registered.contains(&client.into()) || routed.contains(&client));
+    let (codex, opencode) = (ours(Client::Codex), ours(Client::Opencode));
+    let target = match routing.url().filter(|_| (claude || codex || opencode) && state.running()) {
         // The models are in none of these keys: Tachyon is not asked for them.
         Some(url) => Some(target_with(app, url, Vec::new(), Default::default()).await),
         None => None,
@@ -73,6 +87,14 @@ pub(super) async fn keep_proxy_keys(app: &AppHandle) {
             Err(e) => log::warn!("cannot keep claude's requests to the MCP server out of a proxy: {e}"),
         },
         None => restore_failed(app, router.restore_local()),
+    }
+    match target.as_ref().filter(|_| codex) {
+        Some(target) => match router.follow_codex_env(target) {
+            Ok(true) => log::info!("codex is given the proxy {} (from its next start on)", target.proxy.proxy.as_deref().unwrap_or("(none)")),
+            Ok(false) => {}
+            Err(e) => log::warn!("cannot give codex the proxy: {e}"),
+        },
+        None => restore_failed(app, router.restore_codex_env()),
     }
     match target.as_ref().filter(|_| opencode) {
         Some(target) => match router.follow_opencode_service(target) {
@@ -104,9 +126,12 @@ async fn route(app: &AppHandle, routing: &Routing, client: Client, anyway: bool)
         }
     }
     let target = routing_target(app, url).await;
-    let path = router.apply(client, &target)?;
+    // Files, and an installed Codex that is run to try its model list.
+    let path = tokio::task::block_in_place(|| router.apply(client, &target))?;
     let shown = path.display().to_string();
-    let text = format!("{} is routed through the proxy ({shown})", client.name());
+    let own = router.keeps_its_models(client);
+    let how = if own { ", and keeps its own models with its own login" } else { "" };
+    let text = format!("{} is routed through the proxy{how} ({shown})", client.name());
     note(app, Level::Info, "routed", &[("client", client.id()), ("path", &shown)], text);
     Ok(())
 }
@@ -141,6 +166,12 @@ fn set_waiting(app: &AppHandle, sessions: usize) {
     }
 }
 
+/// The clients that are routed and keep their own models.
+fn own_models(app: &AppHandle) -> Switches {
+    let state = app.state::<App>();
+    Switches::of(|client| state.router.as_ref().is_some_and(|router| router.keeps_its_models(client)))
+}
+
 /// Show which clients are routed right now.
 pub(super) fn update_routed(app: &AppHandle) {
     let state = app.state::<App>();
@@ -149,8 +180,10 @@ pub(super) fn update_routed(app: &AppHandle) {
     let claude = Client::ClaudeCode;
     let waits = !routed.contains(&claude) && state.cfg().routing.wanted(claude) && state.installed(claude);
     {
+        let own_models = own_models(app);
         let mut status = state.status();
         status.routed = Switches::of(|client| routed.contains(&client));
+        status.own_models = own_models;
         if !waits {
             status.waiting = None;
         }
@@ -215,15 +248,29 @@ pub(super) async fn refresh_routing(app: &AppHandle, force: routing::Force) {
     if router.routed().is_empty() || !state.running() {
         return;
     }
-    let updated = router.refresh(&routing_target(app, url).await, force);
+    let target = routing_target(app, url).await;
+    let updated = tokio::task::block_in_place(|| router.refresh(&target, force));
+    drop(routing);
+    if let Some(problem) = router.new_list_problem() {
+        let client = Client::Codex;
+        let text = format!("{}'s model list is not up to date: {problem}", client.name());
+        note_error(app, Level::Warn, "models_kept", &[("client", client.id())], &problem, text);
+    }
     if !updated.is_empty() {
         let names: Vec<&str> = updated.iter().map(|c| c.name()).collect();
         log::info!("{} config updated", names.join(" + "));
     }
+    // A client's login may have come or gone (it is routed anew then).
+    let own_models = own_models(app);
+    let shown = state.status().own_models;
+    if own_models != shown {
+        update_routed(app);
+    }
 }
 
 /// Every 10 minutes: the model list, so the default model choices and the routed clients'
-/// model lists (OpenCode models and default, Claude Code /model rows) follow Tachyon.
+/// model lists (OpenCode models and default, Claude Code /model rows) follow Tachyon. Claude
+/// Code's login is looked for again too (routing::claude_own).
 pub(super) async fn refresh_loop(app: AppHandle) {
     let state = app.state::<App>();
     loop {
@@ -351,7 +398,8 @@ pub(crate) async fn set_master(app: &AppHandle, enabled: bool) -> Result<(), Pro
     }
 }
 
-/// A new default model: OpenCode's default model and Claude Code's new sessions follow it.
+/// A new default model: OpenCode's default model, and Claude Code's and Codex's new sessions,
+/// follow it.
 pub(crate) async fn set_default_model(app: &AppHandle, model: String) -> Result<(), Problem> {
     let state = app.state::<App>();
     let _settings = state.settings.lock().await;
@@ -383,7 +431,7 @@ pub(crate) async fn set_default_model(app: &AppHandle, model: String) -> Result<
     Ok(())
 }
 
-/// A new default effort: the proxy's fallback, and Claude Code's new sessions follow it.
+/// A new default effort: the proxy's fallback, and Claude Code's and Codex's new sessions follow it.
 pub(crate) async fn set_default_effort(app: &AppHandle, effort: String) -> Result<(), Problem> {
     let state = app.state::<App>();
     let _settings = state.settings.lock().await;

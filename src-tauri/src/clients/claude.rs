@@ -176,13 +176,6 @@ fn executable(_path: &Path) -> Result<(), Problem> {
     Ok(())
 }
 
-/// Windows refuses to delete a program that is running.
-fn in_use(error: &std::io::Error) -> bool {
-    const ACCESS_DENIED: i32 = 5;
-    const SHARING_VIOLATION: i32 = 32;
-    cfg!(windows) && matches!(error.raw_os_error(), Some(ACCESS_DENIED | SHARING_VIOLATION))
-}
-
 /// Delete the native install. The launcher goes first: while Claude Code runs it cannot be
 /// deleted (Windows), and then nothing has changed yet.
 pub(super) fn uninstall(places: &Places) -> Result<(), Problem> {
@@ -206,7 +199,7 @@ fn delete(path: &Path, remove: impl FnOnce(&Path) -> std::io::Result<()>) -> Res
     match remove(path) {
         Ok(()) => log::info!("deleted {}", path.display()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-        Err(e) if in_use(&e) => return Err(Problem::new("claude.running")),
+        Err(e) if super::in_use(&e) => return Err(Problem::new("claude.running")),
         Err(e) => return Err(Problem::new("file.delete").arg("path", path.display()).because(e)),
     }
     Ok(())

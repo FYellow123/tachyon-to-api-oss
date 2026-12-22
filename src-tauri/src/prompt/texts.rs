@@ -6,7 +6,7 @@
 
 pub(super) const BRIDGE_INTRO: &str = "\
 You are connected through an API bridge to a client application (typically an AI coding agent \
-such as Claude Code or OpenCode) running on the user's computer. Everything below was forwarded \
+such as Claude Code, Codex or OpenCode) running on the user's computer. Everything below was forwarded \
 by that client: its system prompt, the tools it provides, and the conversation so far. Act as the \
 assistant described by the client's system prompt and continue the conversation.";
 
@@ -108,6 +108,22 @@ pub(super) const CONTINUE_TURN: &str = "Continue the final <assistant> turn exac
 continuation, without repeating what is already there.";
 pub(super) const NEXT_TURN: &str = "Now write the assistant's next turn. Output only the content of that turn, without \
 an <assistant> tag.";
+
+/// Before the tools the client's tool search found.
+pub(super) const FOUND_TOOLS: &str = "These tools can be called from now on, with <tool_call> blocks like the ones listed before:";
+
+/// Codex asks for a summary of the conversation, to go on with it in the conversation's place.
+pub const COMPACT: &str = "The conversation is about to be replaced by a summary of it. Write that summary now, for \
+another assistant that will take over this work and will see nothing else of the conversation. Cover: what the user \
+asked for, and every instruction and preference they gave; what was done and decided, and why; the files, commands, \
+names, values and errors that matter, exactly as they are; the state things are in now; and what is left to do, \
+beginning with the next step. Do not call any tool. Write only the summary.";
+/// Before such a summary, in the conversation that goes on with it.
+pub const SUMMARY_FOLLOWS: &str = "The conversation before this point was replaced by this summary of it, written by the \
+assistant that did the work. Go on from there, without doing again what is done:";
+/// In place of a summary only OpenAI's models can read.
+pub const FOREIGN_SUMMARY: &str = "[The conversation before this point was replaced by a summary that is encrypted for \
+OpenAI's models and cannot be shown here. If something from it is needed, look at the files, or ask the user.]";
 
 pub(super) const IMAGE_OMITTED: &str = "[image omitted: only PNG, JPEG, GIF and WebP images can be forwarded]";
 pub(super) const ATTACHMENT_LIMIT_OMITTED: &str = "[file omitted: Tachyon allows at most {limit} attachments per message]";

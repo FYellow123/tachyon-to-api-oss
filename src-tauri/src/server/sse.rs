@@ -1,4 +1,4 @@
-//! The response: Anthropic events as server-sent events (with pings while Tachyon is silent),
+//! The response: Anthropic (or Responses) events as server-sent events (with pings while Tachyon is silent),
 //! or folded into one JSON message.
 
 use std::collections::HashMap;
@@ -10,11 +10,12 @@ use futures_util::{Stream, StreamExt};
 use serde_json::{json, Value};
 use tokio_util::sync::CancellationToken;
 
-use super::{error_type, InFlight, INTERRUPTED};
+use super::routes::Tongue;
+use super::{error_type, responses, InFlight, INTERRUPTED};
 use crate::i18n;
 use crate::json::str_of;
 use crate::requests::{State as RequestState, Track};
-use crate::tachyon::{EventStream, TachyonError};
+use crate::tachyon::{ErrorKind, EventStream, TachyonError};
 
 const PING: Duration = Duration::from_secs(15);
 
@@ -48,6 +49,23 @@ impl Drop for Unfinished {
     }
 }
 
+impl Tongue {
+    fn ping(self) -> Value {
+        match self {
+            Tongue::Messages => json!({"type": "ping"}),
+            // Codex waits for events, whatever they are; a comment line is none to it.
+            Tongue::Responses => json!({"type": "response.in_progress"}),
+        }
+    }
+
+    fn error(self, status: u16, message: &str, too_long: bool) -> Value {
+        match self {
+            Tongue::Messages => json!({"type": "error", "error": {"type": error_type(status), "message": message}}),
+            Tongue::Responses => responses::failed_event(status, message, too_long),
+        }
+    }
+}
+
 fn sse_bytes(event: &Value) -> Result<Bytes, Infallible> {
     Ok(Bytes::from(format!("event: {}\ndata: {event}\n\n", str_of(&event["type"]))))
 }
@@ -58,6 +76,7 @@ fn sse_bytes(event: &Value) -> Result<Bytes, Infallible> {
 /// Tachyon connection and deletes the chat.
 pub(super) fn sse(
     mut events: EventStream,
+    tongue: Tongue,
     track: Track,
     force: CancellationToken,
     in_flight: InFlight,
@@ -74,11 +93,11 @@ pub(super) fn sse(
             };
             let Some(next) = next else {
                 state.forced = true;
-                yield sse_bytes(&json!({"type": "error", "error": {"type": "api_error", "message": INTERRUPTED}}));
+                yield sse_bytes(&tongue.error(503, INTERRUPTED, false));
                 break;
             };
             match next {
-                Err(_) => yield sse_bytes(&json!({"type": "ping"})),
+                Err(_) => yield sse_bytes(&tongue.ping()),
                 Ok(None) => {
                     state.finished = true;
                     break;
@@ -89,7 +108,7 @@ pub(super) fn sse(
                     state.finished = true;
                     state.track.fail(&e);
                     let message = i18n::error_message(&e);
-                    yield sse_bytes(&json!({"type": "error", "error": {"type": error_type(e.status), "message": message}}));
+                    yield sse_bytes(&tongue.error(e.status, &message, e.kind == Some(ErrorKind::TooLong)));
                     break;
                 }
             }
@@ -170,7 +189,7 @@ mod tests {
             yield Ok(output("partial"));
             std::future::pending::<()>().await; // Tachyon still generating
         });
-        let body = sse(translate(upstream, plan().into(), None), Track::detached("t"), proxy.force.clone(), InFlight::new(&proxy));
+        let body = sse(translate(upstream, plan().into(), None), Tongue::Messages, Track::detached("t"), proxy.force.clone(), InFlight::new(&proxy));
         let mut body = Box::pin(body);
         assert!(body.next().await.is_some()); // message_start
         assert_eq!(proxy.in_flight(), 1);
@@ -187,7 +206,7 @@ mod tests {
             yield Ok(output("partial"));
             std::future::pending::<()>().await;
         });
-        let body = sse(translate(upstream, plan().into(), None), Track::detached("t"), proxy.force.clone(), InFlight::new(&proxy));
+        let body = sse(translate(upstream, plan().into(), None), Tongue::Messages, Track::detached("t"), proxy.force.clone(), InFlight::new(&proxy));
         let force = proxy.force.clone();
         tokio::spawn(async move {
             tokio::time::sleep(Duration::from_millis(50)).await;

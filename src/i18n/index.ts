@@ -35,6 +35,7 @@ export function browserLanguage(): Lang {
 
 export function clientName(client: string, t: Translate): string {
   if (client === "claude_code") return "Claude Code";
+  if (client === "codex") return "Codex";
   if (client === "opencode") return "OpenCode";
   if (client === "kiro") return "Kiro"; // only in "mcp_failed": Kiro gets the MCP server, not the routing
   return t("requests.client.other");

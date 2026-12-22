@@ -83,11 +83,12 @@ async fn collect(app: &AppHandle) {
     }
 }
 
-/// Where Claude Code and OpenCode write their logs (2026-11-12: Claude Code 2.1.322, OpenCode
-/// 2.2.7 on Windows; the macOS places are not checked).
+/// Where the clients write their logs (2026-11-12: Claude Code 2.1.322, OpenCode 2.2.7; 2026-12-22:
+/// Codex 0.179 on Windows; the macOS places are not checked).
 /// - Claude Code: `debug/<session>.txt` (written only by `claude --debug`), the sessions'
 ///   transcripts in `projects/<folder>/<session>.jsonl`, and its MCP servers' logs in
 ///   `<cache>/claude-cli-nodejs/<folder>/mcp-logs-<server>/`.
+/// - Codex: `log/`, and the conversations in `sessions/<year>/<month>/<day>/`.
 /// - OpenCode: `<data>/opencode/log/`, and the desktop app's `logs/<start>/`.
 ///
 /// Never their settings, credentials or databases.
@@ -95,6 +96,8 @@ fn client_logs(places: &Places) -> Vec<Source> {
     let mut found = vec![
         Source { from: places.claude_dir.join("debug"), to: "claude-code/debug", below: None },
         Source { from: places.claude_dir.join("projects"), to: "claude-code/projects", below: None },
+        Source { from: places.codex_dir.join("log"), to: "codex/log", below: None },
+        Source { from: places.codex_dir.join("sessions"), to: "codex/sessions", below: None },
         Source { from: places.xdg_data.join("opencode").join("log"), to: "opencode/log", below: None },
     ];
     let library = places.home.join("Library");

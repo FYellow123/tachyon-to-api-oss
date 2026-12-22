@@ -6,12 +6,13 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 export type Lang = "ja" | "zh" | "en";
-export type ClientId = "claude_code" | "opencode";
-export const CLIENTS: ClientId[] = ["claude_code", "opencode"];
-/// What the company knowledge search (MCP) is registered in: the two clients, and Kiro, which only
+export type ClientId = "claude_code" | "codex" | "opencode";
+export const CLIENTS: ClientId[] = ["claude_code", "codex", "opencode"];
+export const isClient = (client: string): client is ClientId => (CLIENTS as string[]).includes(client);
+/// What the company knowledge search (MCP) is registered in: the clients, and Kiro, which only
 /// gets the search (its own agent is not routed). In the order the MCP page's diagram shows them.
 export type McpClientId = ClientId | "kiro";
-export const MCP_CLIENTS: McpClientId[] = ["claude_code", "opencode", "kiro"];
+export const MCP_CLIENTS: McpClientId[] = ["claude_code", "codex", "opencode", "kiro"];
 /// The company's systems the app keeps a token for (Atlassian's three, and Backlog).
 export type ServiceId = "confluence" | "jira" | "bitbucket" | "backlog";
 export const SERVICES: ServiceId[] = ["confluence", "jira", "bitbucket", "backlog"];
@@ -63,6 +64,7 @@ export const NOTICE_KEYS = {
   routing_off: ["client"],
   routing_waiting: ["client", "sessions"], // client is not routed yet: it waits for sessions of it that are running to end
   routing_failed: ["client", "error"],
+  models_kept: ["client", "error"], // the routed client's model list could not be brought up to date: it keeps the one it has
   routing_paused: [], // the master switch is off: every client's config is restored, the switches kept
   routing_resumed: [], // the master switch is on again: the clients whose switch is on are routed
   restore_failed: ["client", "error"], // could not put the client's config back
@@ -78,7 +80,7 @@ export const NOTICE_KEYS = {
   update_ready: ["version"], // an update was downloaded: installed when the app quits
   catalog_updated: ["revision"], // a newer catalog/models.json (model capacities, tiers) was fetched and applied
   capacity_measured: ["model", "bytes"], // a measured capacity was saved as this computer's value
-  client_installed: ["client", "version"], // the app installed the client (Claude Code CLI / OpenCode desktop app)
+  client_installed: ["client", "version"], // the app installed the client
   client_install_failed: ["client", "error"],
   client_uninstalled: ["client"],
   client_uninstall_failed: ["client", "error"],
@@ -136,8 +138,9 @@ export type UpdateState =
   | { state: "ready"; version: string } // downloaded and verified: installed when the app quits
   | { state: "failed"; error: Problem };
 
-/// How a client is installed. The app installs and uninstalls "native" (Claude Code's own
-/// installer: ~/.local/bin + ~/.local/share/claude) and "desktop" (the OpenCode desktop app);
+/// How a client is installed. The app installs and uninstalls "native" (Claude Code's and
+/// Codex's command lines, as their own installers put them) and "desktop" (the OpenCode desktop
+/// app, and OpenAI's ChatGPT app with Codex in it);
 /// the others count as installed and come with the command that uninstalls them, if any.
 export type InstallKind =
   | "native"
@@ -148,8 +151,7 @@ export type InstallKind =
   | "scoop"
   | "chocolatey"
   | "script" // OpenCode's install script (~/.opencode/bin)
-  | "extension" // Claude Code's extension in an editor (`editor`)
-  | "claude_desktop" // the Claude desktop app (its Code tab runs Claude Code)
+  | "extension" // Claude Code's or Codex's extension in an editor (`editor`)
   | "other"; // found on PATH, origin unknown
 
 export type Installation = {
@@ -167,7 +169,7 @@ export type ClientBusy = "downloading" | "installing" | "uninstalling";
 export type ClientState = {
   installations: Installation[]; // empty: not installed (then it is not routed; its switch is kept)
   data: string[]; // the config / history folders and files that exist: what uninstalling with delete_data removes
-  installable: boolean; // install_client works on this system
+  installs: InstallKind[]; // what install_client can install of it on this system, the usual one first; empty: nothing
   busy: ClientBusy | null;
   error: Problem | null; // why the last install / uninstall failed
 };
@@ -188,9 +190,12 @@ export type Status = {
   // Claude Code is to be routed, but this many sessions of it are running that routing would move
   // over to the proxy: it is routed once they have ended (or with api.routeNow).
   waiting: number | null;
+  // The clients that are routed and keep their own models, with their own login: only Tachyon's
+  // models are added to their lists (Claude Code, Codex).
+  own_models: Record<ClientId, boolean>;
   blocked_by: number | null; // port of another Tachyon proxy: routing cannot be switched on
   default_model: string; // a ModelChoice id
-  default_effort: Effort; // [effort] default: the fallback, and Claude Code's effortLevel while routed
+  default_effort: Effort; // [effort] default: the fallback, and Claude Code's and Codex's default effort while routed
   model_choices: ModelChoice[];
   credit_error: string | null; // errorCode of the last credits/usage-limit refusal, cleared by a success
   quitting: number | null; // requests still running while quitting (null: not quitting)
@@ -234,7 +239,7 @@ export type SmbStatus = {
 export type KnowledgeStatus = {
   mcp: boolean; // the switch ([knowledge] mcp): registered in the user configs of the installed ones of `clients` while on
   clients: Record<McpClientId, boolean>; // each one's own switch under it ([knowledge.clients]): a click on its box in the diagram
-  kiro: boolean; // Kiro (the IDE or the CLI) is installed; the other two: Status.clients
+  kiro: boolean; // Kiro (the IDE or the CLI) is installed; the others: Status.clients
   registered: McpClientId[]; // the ones whose config has the MCP server now
   smb: SmbStatus;
   revision: number; // bumped when the app changes [knowledge] itself (a connect, the switch): reload the settings
@@ -371,7 +376,7 @@ export type Settings = {
   ui: { language: "auto" | Lang };
   debug: { enabled: boolean };
   /// The switches: shown and changed on the status page, never by saving the settings.
-  routing: { enabled: boolean; claude_code: boolean; opencode: boolean };
+  routing: { enabled: boolean } & Record<ClientId, boolean>;
   /// Tokens are kept in plain text in config.toml. token_id: a token the app created (revoked at
   /// the next connect); empty for a token typed in. `mcp` is changed by setKnowledgeMcp only,
   /// `clients` by setKnowledgeMcpClient, `smb.enabled` by setKnowledgeSmb. `sharepoint.connected`
@@ -435,7 +440,7 @@ export const api = {
   /// Install Claude Code (Anthropic's native CLI) or the OpenCode desktop app, then switch its
   /// routing on. Resolves once installed; progress arrives as "client_progress" events and
   /// Status.clients[client].busy.
-  installClient: (client: ClientId) => invoke<Status>("install_client", { client }),
+  installClient: (client: ClientId, kind?: InstallKind) => invoke<Status>("install_client", { client, kind: kind ?? null }),
   /// Uninstall what the app can remove (removable installations); deleteData: the config and
   /// history (Status.clients[client].data) too.
   uninstallClient: (client: ClientId, deleteData: boolean) => invoke<Status>("uninstall_client", { client, deleteData }),

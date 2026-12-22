@@ -14,14 +14,14 @@ type Props = {
   busy: ReadonlySet<string>;
   onConnect: (services: LinkId[]) => void;
   onMcp: (enabled: boolean) => void;
-  onClient: (client: McpClientId, enabled: boolean) => void; // one of the three's own switch
+  onClient: (client: McpClientId, enabled: boolean) => void; // one of the clients' own switch
   onSmb: (enabled: boolean) => void;
 };
 
 /// The company knowledge search, the MCP page's one tile (the user's choice of two layouts,
 /// 2026-11-27): the MCP switch in the title row, what it does now, the diagram (whose boxes say
 /// how each system is and connect it, and switch the search on and off for each of Claude Code,
-/// OpenCode and Kiro), and the file server's line (its index, or the progress of
+/// Codex, OpenCode and Kiro), and the file server's line (its index, or the progress of
 /// making it). Why a system cannot be reached, or why its last connect failed, is written under
 /// that (each line opens and closes, and so does the row they share with "connect all", which
 /// connects every system that needs it when there are two or more).

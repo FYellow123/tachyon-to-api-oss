@@ -115,11 +115,11 @@ url = \"https://git.example.test/bb/\"
     .unwrap();
     assert!(cfg.knowledge.mcp);
     // Each of the three has the search while the MCP switch is on, unless its own switch is off.
-    assert_eq!(cfg.knowledge.clients, McpClients { claude_code: true, opencode: true, kiro: true });
+    assert_eq!(cfg.knowledge.clients, McpClients { claude_code: true, codex: true, opencode: true, kiro: true });
     let off = Config::parse("[knowledge.clients]
 kiro = false
 ").unwrap().knowledge.clients;
-    assert_eq!(off, McpClients { claude_code: true, opencode: true, kiro: false });
+    assert_eq!(off, McpClients { claude_code: true, codex: true, opencode: true, kiro: false });
     assert!(off.get(McpClient::Opencode) && !off.get(McpClient::Kiro));
     assert_eq!(cfg.knowledge.confluence.url, CONFLUENCE_URL);
     assert_eq!(cfg.knowledge.jira.url, JIRA_URL); // a table without url keeps the default

@@ -37,7 +37,7 @@ const TOOL_TIMEOUT: Duration = Duration::from_secs(150);
 const MAX_INLINE_PICTURE: u64 = 3 * 1024 * 1024;
 /// The clients known to show a tool result's image to the model. Another one may take it as
 /// text, base64 and all (Kiro's CLI was reported to), so it gets the path alone.
-const SHOW_PICTURES: [&str; 2] = ["claude_code", "opencode"];
+const SHOW_PICTURES: [&str; 3] = ["claude_code", "codex", "opencode"];
 
 const INSTRUCTIONS: &str = "Searches the company's internal Confluence (wiki), Jira (issues), Bitbucket \
 (source code), Backlog (issues, wiki, documents, shared files), SharePoint (files and pages of the sites, Teams \

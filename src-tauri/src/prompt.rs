@@ -25,8 +25,8 @@ use render::{anthropic_tool, render_system, render_tools, Renderer};
 use texts::*;
 
 pub use texts::{
-    CONTINUE_AFTER_BRIDGE, DROPPED_AFTER_CALLS, INVALID_CALL, NATIVE_CALL_CORRECTION, NATIVE_CALL_FOLLOW_UP,
-    READ_MEDIA_AS_TEXT, TOOL_CHOICE_CORRECTION, TRUNCATED_CALL,
+    COMPACT, CONTINUE_AFTER_BRIDGE, DROPPED_AFTER_CALLS, FOREIGN_SUMMARY, INVALID_CALL, NATIVE_CALL_CORRECTION, NATIVE_CALL_FOLLOW_UP,
+    READ_MEDIA_AS_TEXT, SUMMARY_FOLLOWS, TOOL_CHOICE_CORRECTION, TRUNCATED_CALL,
 };
 
 static PLACEHOLDER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\[\[tachyon-attachment:(\d+)\]\]").expect("valid regex"));
@@ -62,6 +62,9 @@ pub struct Facts {
     pub tail: String,
     pub tool_names: BTreeSet<String>,
     pub web_search: bool,
+    /// The web search is one of the tools of a whole conversation (Codex has it in every request),
+    /// not what a request is for (Claude Code's WebSearch): the chat is kept for the next turn.
+    pub web_in_chat: bool,
     pub cwd: Option<String>,
     /// tool_choice: "*" = any tool, else that tool's name.
     pub required_tool: Option<String>,
@@ -69,6 +72,16 @@ pub struct Facts {
     pub json_output: bool,
     /// Typed tools that were dropped.
     pub unsupported_tools: Vec<String>,
+}
+
+/// Tools a client's own search found, as the model is told of them in its result: like the ones
+/// the prompt starts with, which stay as they are (the chat goes on).
+pub fn found_tools(tools: &[Value]) -> String {
+    if tools.is_empty() {
+        return "No tool matches.".into();
+    }
+    let tools: Vec<Cow<'_, Value>> = tools.iter().map(Cow::Borrowed).collect();
+    format!("{FOUND_TOOLS}\n<tools>\n{}\n</tools>", render_tools(&tools))
 }
 
 /// Like Python's json.dumps(value, ensure_ascii=False): ", " and ": " separators.
@@ -141,8 +154,10 @@ pub fn build_prompt(body: &Value) -> Prompt {
     };
     let facts = Facts {
         tail,
-        tool_names: tools.iter().map(|t| str_of(&t["name"]).to_string()).collect(),
+        // The ones a search found before (responses/request.rs) can be called too.
+        tool_names: tools.iter().map(|t| &t["name"]).chain(body["found_tools"].as_array().into_iter().flatten()).map(|name| str_of(name).to_string()).collect(),
         web_search: web_tool.is_some(),
+        web_in_chat: web_tool.is_some() && body["web_search_in_chat"] == true,
         cwd: CWD.captures(&system).map(|c| c[1].to_string()),
         required_tool: required,
         json_output: schema.is_some(),

@@ -12,13 +12,13 @@ From top to bottom:
 |---|---|
 | **General** | **Language** of the app (see [below](#language)) |
 | **Updates** | The version, the update status and **Check now**, which becomes **Restart to install** once an update is downloaded (see Automatic updates) |
-| **Clients** | How Claude Code and OpenCode are installed, and uninstalling them (see [Installing and uninstalling](clients.md#installing-and-uninstalling-claude-code-and-opencode)) |
+| **Clients** | How Claude Code, Codex and OpenCode are installed, and uninstalling them (see [Installing and uninstalling](clients.md#installing-and-uninstalling-claude-code-codex-and-opencode)) |
 | **Confluence · Jira · Bitbucket · Backlog · SharePoint** | The tokens for company knowledge search, and the SharePoint connection (see [Company knowledge search](knowledge-search.md)) |
 | **Advanced** | Everything else, listed below |
 
 **Advanced** contains:
 
-- **Proxy server**: the **Proxy address** that Claude Code and OpenCode connect to (`http://host:port`, default `http://127.0.0.1:8787`; the host is an IPv4 address or a host name, and the port must be between 1024 and 65535). The format is checked as you type, and when the address changes, the app tries listening on it; you can save only once it works. If the port is taken, the app tells you that it will use the next free port (up to +10); the address actually in use is shown below the box. For an address that other computers can reach (they would use your Tachyon account), it recommends setting an **API key**. The **API key** (empty: not checked): once set, requests without it are refused, and routed clients are switched to the new key automatically.
+- **Proxy server**: the **Proxy address** that Claude Code, Codex and OpenCode connect to (`http://host:port`, default `http://127.0.0.1:8787`; the host is an IPv4 address or a host name, and the port must be between 1024 and 65535). The format is checked as you type, and when the address changes, the app tries listening on it; you can save only once it works. If the port is taken, the app tells you that it will use the next free port (up to +10); the address actually in use is shown below the box. For an address that other computers can reach (they would use your Tachyon account), it recommends setting an **API key**. The **API key** (empty: not checked): once set, requests without it are refused, and routed clients are switched to the new key automatically.
 
 - **Tachyon**: the **Tachyon URL** and **Workspace**, the **Chat section**, whether to **Delete each request's Tachyon chat afterwards**, to **Reuse the Tachyon chat within a conversation (paid models)** and to **Send the system prompt and tools as a first message of their own (Claude models)**, the **Tool namespaces**, the **Time zone**, the **Request timeout (seconds)**, **Chats created ahead**, and the **Login window timeout (seconds)**.
 
@@ -50,7 +50,7 @@ Every Tachyon chat the app creates goes into one section of the web chat's list,
 
 ### Reusing the chat within a conversation
 
-With **Reuse the Tachyon chat within a conversation (paid models)** on (the default), a conversation in Claude Code or OpenCode keeps one Tachyon chat, and each request sends only what is new: the tools' results and your next message. Tachyon's models cache what a chat already holds, and reading it from the cache costs about a tenth of the full price. In a test with Claude Code and Sonnet 5.5, the same task of six requests cost 17 yen instead of 57.
+With **Reuse the Tachyon chat within a conversation (paid models)** on (the default), a conversation in Claude Code, Codex or OpenCode keeps one Tachyon chat, and each request sends only what is new: the tools' results and your next message. Tachyon's models cache what a chat already holds, and reading it from the cache costs about a tenth of the full price. In a test with Claude Code and Sonnet 5.5, the same task of six requests cost 17 yen instead of 57.
 
 - The saving needs the next request within 5 minutes of the last one: that is how long the cache keeps a conversation, and every request starts the 5 minutes anew. After a longer pause, the next request pays the full price for the whole conversation once, as every request does with this setting off.
 - While a conversation goes on, its chat is in the app's section of the web chat's list (see [Chat section](#chat-section)). The app deletes it about 6 minutes after the conversation's last request, and deletes all of them when you quit or log out.
@@ -68,7 +68,7 @@ While the app runs, it keeps 2 Tachyon chats ready (**Chats created ahead**). Cr
 
 The main window, the tray menu, notifications and the model descriptions in Claude Code's `/model` list follow the system's display language by default: Japanese for Japanese, Chinese for Chinese, and English for anything else. To fix the language, choose it under **Settings → General → Language**.
 
-- Error messages returned to Claude Code and OpenCode (login expired, credits used up, cannot reach Tachyon and so on) also use this language, followed by the original error.
+- Error messages returned to Claude Code, Codex and OpenCode (login expired, credits used up, cannot reach Tachyon and so on) also use this language, followed by the original error.
 - Errors shown by the app itself (in the window, the tray's notifications and the recent events: a system that cannot be reached, a client that cannot be installed, an update check that failed and so on) are in this language too, and change at once when you switch it. Common system errors (access denied, timed out, host name not found and so on) are worded by the app; other ones are shown as the system words them, after "details". What the company search answers to the model stays in English.
 - The log file is always in English.
 
@@ -83,11 +83,12 @@ When something goes wrong and the usual log does not say why, switch on **Write 
 | `app/tachyon-to-api-trace.log` | The app's log at trace level: besides the usual lines, every request the app sends (address without its query string, result, time taken) and every reply event from Tachyon by type |
 | `app/dumps/`, `app/requests/` | Every request's full prompt and raw output (kept while the trace log is on, as in debug mode), and the request log |
 | `claude-code/` | Claude Code's files written today: `debug/` (only `claude --debug` writes these), the session transcripts in `projects/`, and its MCP servers' logs in `mcp-logs/` |
+| `codex/` | Codex's files written today: `log/`, and the conversations in `sessions/` |
 | `opencode/` | OpenCode's files written today: `log/`, and the desktop app's `desktop-logs/` |
 
 - The switch takes effect at once and is **not saved**: it lasts until you quit the app, and after a restart it is off again.
 - The clients' files are copied when you switch it on, every minute after that, when you switch it off and when you quit. Files from earlier days are not copied. The clients' settings, credentials and databases are never copied.
-- The app does not change how much Claude Code and OpenCode log. For more detail from them, start them yourself with `claude --debug`, or with the environment variable `OPENCODE_LOG_LEVEL=DEBUG` for OpenCode; what they write is copied in like the rest.
+- The app does not change how much Claude Code, Codex and OpenCode log. For more detail from them, start them yourself with `claude --debug`, or with the environment variable `OPENCODE_LOG_LEVEL=DEBUG` for OpenCode; what they write is copied in like the rest.
 - The folder holds your conversations and your code. It stays on this computer; cookies and tokens are not written into the app's log at any level.
 - Folders older than 7 days are deleted the next time the trace log is switched on.
 - **Debug mode** (**Advanced** → **Debug mode**) keeps the full prompts and outputs without the trace log, and is saved with the settings; while both are off, the details on the **Requests** page and in the MCP **Calls** show no full text.

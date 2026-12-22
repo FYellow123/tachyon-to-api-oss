@@ -6,7 +6,8 @@ use serde_json::{json, Value};
 use super::new_id;
 use crate::prompt::dumps;
 
-const THINKING_SIGNATURE: &str = "tachyon-proxy";
+/// What the proxy signs its thinking blocks with (onward.rs knows them by it).
+pub(super) const THINKING_SIGNATURE: &str = "tachyon-proxy";
 
 /// Tracks the open content block and builds Anthropic block events.
 pub(super) struct Blocks {

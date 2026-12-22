@@ -65,20 +65,26 @@ pub enum Health {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 pub struct Switches {
     pub claude_code: bool,
+    pub codex: bool,
     pub opencode: bool,
 }
 
 impl Switches {
     /// One switch per client: on where `on` says so.
     pub fn of(on: impl Fn(Client) -> bool) -> Self {
-        Self { claude_code: on(Client::ClaudeCode), opencode: on(Client::Opencode) }
+        Self { claude_code: on(Client::ClaudeCode), codex: on(Client::Codex), opencode: on(Client::Opencode) }
     }
 
     pub fn get(self, client: Client) -> bool {
         match client {
             Client::ClaudeCode => self.claude_code,
+            Client::Codex => self.codex,
             Client::Opencode => self.opencode,
         }
+    }
+
+    pub fn any(self) -> bool {
+        Client::ALL.into_iter().any(|client| self.get(client))
     }
 }
 
@@ -158,7 +164,7 @@ pub struct KnowledgeStatus {
     pub mcp: bool,
     /// Each one's switch under the MCP switch ([knowledge.clients]).
     pub clients: McpClients,
-    /// Kiro (the IDE or the CLI) is installed; the other two: Status.clients.
+    /// Kiro (the IDE or the CLI) is installed; the others: Status.clients.
     pub kiro: bool,
     /// The ones whose user config has the MCP server now.
     pub registered: Vec<McpClient>,
@@ -235,6 +241,10 @@ pub struct Status {
     /// Claude Code is to be routed, but this many sessions of it run that routing would move
     /// over to the proxy: it is routed once they have ended (app/switches.rs).
     pub waiting: Option<usize>,
+    /// The clients that are routed and keep their own models, with their own login: only
+    /// Tachyon's models are added to their lists (routing/claude.rs and codex.rs,
+    /// keeps_its_models).
+    pub own_models: Switches,
     pub blocked_by: Option<u16>,
     pub default_model: String,
     /// [effort] default, e.g. "HIGH".
@@ -245,7 +255,7 @@ pub struct Status {
     pub health: Health,
     pub notices: Vec<Notice>,
     pub update: UpdateState,
-    /// How Claude Code and OpenCode are installed; installing / uninstalling them.
+    /// How the clients are installed; installing / uninstalling them.
     pub clients: Clients,
     pub knowledge: KnowledgeStatus,
     pub trace: TraceStatus,
@@ -272,6 +282,7 @@ impl Status {
             switches: Switches::default(),
             routed: Switches::default(),
             waiting: None,
+            own_models: Switches::default(),
             blocked_by: None,
             default_model: String::new(),
             default_effort: String::new(),
@@ -289,7 +300,7 @@ impl Status {
 
     /// error > login > routing_off > knowledge > ok (the tray icon).
     pub fn compute_health(&self) -> Health {
-        let routed = self.routed.claude_code || self.routed.opencode;
+        let routed = self.routed.any();
         let login_needed = match self.login {
             LoginState::Failed { .. } | LoginState::LoggingIn { visible: true } => true,
             // The user's own choice: a problem only while a client is routed (its requests fail).

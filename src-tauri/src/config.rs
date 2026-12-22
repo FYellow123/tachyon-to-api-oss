@@ -112,16 +112,17 @@ impl Default for Tachyon {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Routing {
-    /// The master switch: off pauses all routing, and the two client switches are kept for when
+    /// The master switch: off pauses all routing, and the client switches are kept for when
     /// it is on again.
     pub enabled: bool,
     pub claude_code: bool,
+    pub codex: bool,
     pub opencode: bool,
 }
 
 impl Default for Routing {
     fn default() -> Self {
-        Self { enabled: true, claude_code: false, opencode: false }
+        Self { enabled: true, claude_code: false, codex: false, opencode: false }
     }
 }
 
@@ -130,6 +131,7 @@ impl Routing {
     pub fn switch(&self, client: Client) -> bool {
         match client {
             Client::ClaudeCode => self.claude_code,
+            Client::Codex => self.codex,
             Client::Opencode => self.opencode,
         }
     }
@@ -137,6 +139,7 @@ impl Routing {
     pub fn set_switch(&mut self, client: Client, on: bool) {
         match client {
             Client::ClaudeCode => self.claude_code = on,
+            Client::Codex => self.codex = on,
             Client::Opencode => self.opencode = on,
         }
     }

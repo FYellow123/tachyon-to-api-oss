@@ -156,6 +156,18 @@ impl Turn {
         events
     }
 
+    /// One of Tachyon's web searches begins, in a conversation that has them among its tools: shown
+    /// where it happens. (Claude Code's WebSearch gets them all at the end, with the pages.)
+    pub(super) fn searches(&mut self, plan: &Plan, event: &Value) -> Vec<Value> {
+        let query = plain(&event["tool_arguments"]["input"]);
+        if !plan.prompt.web_in_chat || event["tool_name"] != WEB_EXPLORE || query.is_empty() || !self.client_calls.is_empty() {
+            return Vec::new();
+        }
+        let mut events = self.flush_stop();
+        events.extend(self.blocks.web_search(&query, &[]));
+        events
+    }
+
     /// Thinking is shown only until the reply's first text or tool call.
     pub(super) fn thinking(&mut self, value: &str) -> Vec<Value> {
         if !self.client_calls.is_empty() || !matches!(self.blocks.open_kind, None | Some("thinking")) {
@@ -226,7 +238,7 @@ impl Turn {
             let answer = extract_json(&self.held);
             events.extend(self.give_text(&answer));
         }
-        if plan.prompt.web_search && (!seen.web_queries.is_empty() || !seen.web_pages.is_empty()) {
+        if plan.prompt.web_search && !plan.prompt.web_in_chat && (!seen.web_queries.is_empty() || !seen.web_pages.is_empty()) {
             log::info!(
                 "[{}] web search: {} call(s), {} source(s)",
                 plan.request_id,

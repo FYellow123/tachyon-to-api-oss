@@ -20,6 +20,14 @@ fn claude_names_map_by_family_to_latest() {
 }
 
 #[test]
+fn claude_rows_without_the_family_name_are_that_model() {
+    // Claude Code's /model rows where it keeps its own models (routing/claude.rs picker_key).
+    assert_eq!(resolve("tachyon/opus-5"), "CLAUDE_OPUS_5");
+    assert_eq!(resolve("tachyon/sonnet-5-5"), "CLAUDE_SONNET_5_5");
+    assert_eq!(resolve("tachyon/claude-opus-5"), "CLAUDE_OPUS_5"); // and the rows with it
+}
+
+#[test]
 fn tachyon_ids_pass_through() {
     assert_eq!(resolve("CLAUDE_OPUS_5"), "CLAUDE_OPUS_5");
     assert_eq!(resolve("gemini-4-argon"), "GEMINI_4_ARGON");

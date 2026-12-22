@@ -5,6 +5,8 @@
 //! puts over its own environment when it starts (what `opencode service set env` writes; seen
 //! with 2.4.4, 2026-12-17, however the service is started).
 //!
+//! Codex's `.env` (codex.rs) names the proxy by the same rules (keys).
+//!
 //! A service that runs already keeps what it started with: `Given` remembers what the file said
 //! when, so that it is known which services have to be started anew (app/opencode.rs).
 
@@ -26,11 +28,11 @@ pub(super) fn service_config_in(dir: &Path) -> PathBuf {
     dir.join("service.json")
 }
 
-/// The keys set in service.json: the proxy the system finds, unless the user has one there (the
+/// The keys set in service.json, and in Codex's `.env`: the proxy the system finds, unless the user has one there (the
 /// same `env.…` keys, with the same rules, as in Claude Code's settings.json).
 pub(super) fn keys(target: &Target, own: &dyn Fn(&str) -> Value, data: &Map<String, Value>) -> Vec<(String, Value)> {
     let mut keys = proxy_keys(target, own);
-    // OpenCode leaves this PC out of a proxy by itself, under its usual names only. The app may
+    // OpenCode and Codex leave this PC out of a proxy by themselves, under its usual names only. The app may
     // listen on another ([server] host): then that has to be left out too.
     if !loopback(&target.url) {
         let proxied = target.proxy.proxy.as_ref().is_some_and(|proxy| keys.iter().any(|(_, value)| value == proxy));

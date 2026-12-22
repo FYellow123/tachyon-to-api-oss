@@ -4,7 +4,7 @@
 
 ## ファイルの添付
 
-Tachyon の Web 版チャットでアップロードできる形式に対応しています：png、jpg、jpeg、gif、webp、pdf、pptx、xlsx、docx、md、txt、csv（画像は 20 MB まで、その他のファイルは 50 MB まで、1 メッセージにつき最大 10 個）。Claude Code や OpenCode で、いつもどおり「`C:\docs\spec.docx` を読んで」（macOS なら「`~/Documents/spec.docx` を読んで」）のように頼むだけです：
+Tachyon の Web 版チャットでアップロードできる形式に対応しています：png、jpg、jpeg、gif、webp、pdf、pptx、xlsx、docx、md、txt、csv（画像は 20 MB まで、その他のファイルは 50 MB まで、1 メッセージにつき最大 10 個）。Claude Code・Codex・OpenCode で、いつもどおり「`C:\docs\spec.docx` を読んで」（macOS なら「`~/Documents/spec.docx` を読んで」）のように頼むだけです：
 
 | 場面 | 処理 |
 |---|---|
@@ -35,7 +35,7 @@ Tachyon の Web 版チャットでアップロードできる形式に対応し�
 
 ## 回答の言語
 
-アプリは回答の言語を制御しません：モデルに送るプロンプトには言語についての指示を含めず、あなたがどの言語で書いたかも見ません。回答の言語は、Claude Code や OpenCode が送る指示と、Tachyon 自身のシステムプロンプトで決まります。
+アプリは回答の言語を制御しません：モデルに送るプロンプトには言語についての指示を含めず、あなたがどの言語で書いたかも見ません。回答の言語は、Claude Code・Codex・OpenCode が送る指示と、Tachyon 自身のシステムプロンプトで決まります。
 
 - 回答の言語を固定するには、クライアント側で設定してください：Claude Code の `language` 設定（`settings.json` の `"language"`。例：`"日本語"`）、または CLAUDE.md や AGENTS.md などの指示ファイルに 1 行書きます。これらの指示はそのままモデルに渡されます。
 - Tachyon 自身のシステムプロンプトは日本語寄りです：クライアントが言語を設定していないと、中国語や英語の質問にも日本語で回答されることがよくあります。Claude Code で `language` を設定していても、日本語で書いた質問には日本語で回答されることがあります。

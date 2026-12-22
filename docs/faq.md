@@ -33,7 +33,7 @@ Only one copy runs per user. Starting it again just brings up the window of the 
 
 ### It says "Not logged in"
 
-The app is not logged in to Tachyon, and requests from Claude Code and OpenCode fail. Click **Log in again** on the **Tachyon login** card of the status page (**Log in** after logging out or after closing the login window) and log in in the window that opens.
+The app is not logged in to Tachyon, and requests from Claude Code, Codex and OpenCode fail. Click **Log in again** on the **Tachyon login** card of the status page (**Log in** after logging out or after closing the login window) and log in in the window that opens.
 
 - If you closed the login window without logging in, the app takes it that you do not want to log in for now and does not open the window again by itself (see [Logging in](using-the-app.md#logging-in)): click **Log in** on the card when you want to log in.
 - If the login window never opens, or the login keeps failing: check that this computer can open <https://gen-ai.mcd-tachyon.com> in a browser; behind a company proxy, see [Behind a company proxy](company-proxy.md).
@@ -43,7 +43,7 @@ The app is not logged in to Tachyon, and requests from Claude Code and OpenCode 
 
 The app is running, but no client goes through it.
 
-- **Routing off**: the Claude Code and OpenCode switches are both off, or the client whose switch is on is not installed. Turn a switch on in the **Routing** card of the status page (a client that is not installed has an **Install** button).
+- **Routing off**: the Claude Code, Codex and OpenCode switches are both off, or the client whose switch is on is not installed. Turn a switch on in the **Routing** card of the status page (a client that is not installed has an **Install** button).
 - **Routing paused**: the master switch at the top right of the **Routing** card is off. Turn it on: the clients whose switches were on are routed again.
 
 - When a banner at the top says another Tachyon proxy holds the port, the app starts as usual but does not route: quit that other proxy first.
@@ -55,7 +55,7 @@ The banner at the top gives the reason.
 - **The proxy is not running**: the app could not listen on the address in the settings. When the port is in use the app moves to the next ports by itself (up to +10); this happens only when all of them are taken. Quit the program that holds these ports, or choose another port in **Settings → Advanced → Proxy server**.
 - **The credits are used up or a usage limit was reached**: Tachyon refused the request. The usage is on the **Usage** page; ask the person who looks after Tachyon in the company about the allowance.
 
-## Claude Code and OpenCode
+## Claude Code, Codex and OpenCode
 
 ### The switch is on, but `claude` still talks to Anthropic
 
@@ -75,7 +75,7 @@ Look at the Claude Code row on the **Status** page. If it says that it is waitin
 
 ### There is an "Install" button where the switch should be
 
-The client was not found on this computer. Click **Install**: the app downloads and installs it (see [Installing and uninstalling](clients.md#installing-and-uninstalling-claude-code-and-opencode)). A client installed any other way counts too: the app notices it within a minute, and also checks when the main window comes to the front.
+The client was not found on this computer. Click **Install**: the app downloads and installs it (see [Installing and uninstalling](clients.md#installing-and-uninstalling-claude-code-codex-and-opencode)). A client installed any other way counts too: the app notices it within a minute, and also checks when the main window comes to the front.
 
 ### Are Claude Code's settings restored when I quit the app?
 
@@ -117,7 +117,7 @@ You do not have to do anything: the app checks at startup and every 24 hours, do
 
 ### How do I uninstall?
 
-First **Quit** the app from the tray menu (this restores the Claude Code and OpenCode settings), then uninstall it in Windows' **Settings → Apps**; on macOS move the app to the Trash.
+First **Quit** the app from the tray menu (this restores the Claude Code, Codex and OpenCode settings), then uninstall it in Windows' **Settings → Apps**; on macOS move the app to the Trash.
 
 ## Still stuck
 

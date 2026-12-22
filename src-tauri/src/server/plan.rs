@@ -183,7 +183,7 @@ struct Found {
 fn find_chat(proxy: &Proxy, cfg: &Config, tachyon: &TachyonClient, model: &str, rendered: &Rendered, facts: &Facts, body: &Value) -> Found {
     let delete = cfg.tachyon.delete_sessions;
     let messages: &[Value] = body["messages"].as_array().map(Vec::as_slice).unwrap_or_default();
-    let alone = facts.web_search || messages.last().is_none_or(|m| m["role"] == "assistant");
+    let alone = (facts.web_search && !facts.web_in_chat) || messages.last().is_none_or(|m| m["role"] == "assistant");
     let origin = match () {
         _ if !cfg.tachyon.reuse_sessions => Some(Origin::Off),
         _ if tachyon.is_free(model) => Some(Origin::Free),

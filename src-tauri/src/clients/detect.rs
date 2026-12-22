@@ -1,15 +1,15 @@
 //! Finding the clients' installations: Claude Code's native install, commands on PATH (and in the
 //! folders package managers use, which a GUI app's PATH may lack), editor extensions, and the
-//! desktop apps (Windows: the registry's uninstall entries; macOS: app bundles).
+//! desktop apps of OpenCode and Codex (Windows: the registry; macOS: app bundles).
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use super::places::Places;
-use super::{Installation, Kind};
+use super::{codex, Installation, Kind};
 use crate::routing::Client;
 
-/// The editors whose extension folder may hold Claude Code: folder under ~, name, command.
+/// The editors whose extension folder may hold Claude Code or Codex: folder under ~, name, command.
 const EDITORS: [(&str, &str, &str); 5] = [
     (".vscode", "VS Code", "code"),
     (".vscode-insiders", "VS Code Insiders", "code-insiders"),
@@ -17,17 +17,20 @@ const EDITORS: [(&str, &str, &str); 5] = [
     (".windsurf", "Windsurf", "windsurf"),
     (".kiro", "Kiro", "kiro"),
 ];
-const EXTENSION_PREFIX: &str = "anthropic.claude-code-";
+/// The extensions' ids, as an editor names their folders ("<id>-<version>-win32-x64").
+const CLAUDE_EXTENSION: &str = "anthropic.claude-code";
+const CODEX_EXTENSION: &str = "openai.chatgpt";
 const CLAUDE_NPM: &str = "@anthropic-ai/claude-code";
+const CODEX_NPM: &str = "@openai/codex";
 const OPENCODE_NPM: &str = "opencode-ai";
 
-/// An entry of Windows' installed apps (see registry.rs); empty elsewhere.
+/// An entry of Windows' installed apps, or Codex's package from the Store (see registry.rs);
+/// empty elsewhere.
 #[derive(Debug, Clone, Default)]
 pub(super) struct UninstallEntry {
     /// Where the entry is, to see later whether it is gone.
     pub key: String,
     pub name: String,
-    pub publisher: Option<String>,
     pub version: Option<String>,
     pub location: Option<String>,
     pub uninstall: Option<String>,
@@ -81,7 +84,8 @@ pub fn detect(client: Client, places: &Places) -> Vec<Installation> {
 
 pub(super) fn detect_with(client: Client, places: &Places, entries: &[UninstallEntry]) -> Vec<Installation> {
     match client {
-        Client::ClaudeCode => claude_code(places, entries),
+        Client::ClaudeCode => claude_code(places),
+        Client::Codex => codex_installs(places, entries),
         Client::Opencode => opencode(places, entries),
     }
 }
@@ -97,6 +101,8 @@ pub fn data_paths(client: Client, places: &Places) -> Vec<PathBuf> {
             }
             paths
         }
+        // Its login, settings, conversations and memories.
+        Client::Codex => vec![places.codex_dir.clone()],
         Client::Opencode => {
             let mut paths: Vec<PathBuf> =
                 [&places.xdg_config, &places.xdg_data, &places.xdg_state, &places.xdg_cache].iter().map(|d| d.join("opencode")).collect();
@@ -116,7 +122,9 @@ pub fn data_paths(client: Client, places: &Places) -> Vec<PathBuf> {
     paths.into_iter().filter(|p| p.exists()).collect()
 }
 
-fn claude_code(places: &Places, entries: &[UninstallEntry]) -> Vec<Installation> {
+/// The Claude desktop app is not looked for: its Code tab ignores the ANTHROPIC_BASE_URL in
+/// settings.json, so routing does nothing for it.
+fn claude_code(places: &Places) -> Vec<Installation> {
     let mut found = Vec::new();
     let launcher = places.claude_launcher();
     if launcher.exists() {
@@ -125,10 +133,53 @@ fn claude_code(places: &Places, entries: &[UninstallEntry]) -> Vec<Installation>
         native.removes = existing(&[launcher.clone(), places.claude_share()]);
         found.push(native);
     }
-    let skip = [launcher];
+    // A claude.exe in WindowsApps is the desktop app's (an alias of its MSIX package).
+    let alias = places.local_app_data.as_ref().map(|d| d.join("Microsoft").join("WindowsApps"));
+    let skip: Vec<PathBuf> = [Some(launcher), alias].into_iter().flatten().collect();
     found.extend(commands("claude", CLAUDE_NPM, places, &skip));
-    found.extend(extensions(places));
-    found.extend(claude_desktop(places, entries));
+    found.extend(extensions(CLAUDE_EXTENSION, places));
+    found
+}
+
+fn codex_installs(places: &Places, entries: &[UninstallEntry]) -> Vec<Installation> {
+    let mut found = Vec::new();
+    let command = places.codex_command();
+    let standalone = places.codex_standalone();
+    // On a Mac ~/.local/bin/codex may be another one's.
+    let native = command.exists() && (cfg!(windows) || std::fs::canonicalize(&command).is_ok_and(|to| key(&to).contains("/packages/standalone/")));
+    if native {
+        let mut installation = Installation::new(Kind::Native, &command);
+        installation.version = package_version(&standalone.join("current").join("codex-package.json"));
+        let commands = if cfg!(windows) { command.parent().map(Path::to_path_buf).unwrap_or_default() } else { command.clone() };
+        installation.removes = existing(&[commands, standalone]);
+        found.push(installation);
+    }
+    found.extend(codex_desktop(places, entries));
+    let skip: Vec<PathBuf> = if native { vec![command] } else { Vec::new() };
+    found.extend(commands("codex", CODEX_NPM, places, &skip));
+    found.extend(extensions(CODEX_EXTENSION, places));
+    found
+}
+
+/// The desktop app with Codex in it, OpenAI's ChatGPT app: its package (Windows), or its bundle
+/// (macOS; an older ChatGPT app has no Codex).
+fn codex_desktop(places: &Places, entries: &[UninstallEntry]) -> Vec<Installation> {
+    let mut found = Vec::new();
+    for entry in entries.iter().filter(|e| e.name == codex::PACKAGE) {
+        let Some(folder) = &entry.location else { continue };
+        let mut installation = Installation::new(Kind::Desktop, Path::new(folder));
+        installation.version = entry.version.clone();
+        installation.removes = vec![folder.clone()];
+        found.push(installation);
+    }
+    for app in places.applications.iter().flat_map(|dir| ["ChatGPT.app", "Codex.app"].map(|name| dir.join(name))) {
+        if app.join("Contents").join("Resources").join("codex").exists() {
+            let mut installation = Installation::new(Kind::Desktop, &app);
+            installation.version = bundle_version(&app);
+            installation.removes = vec![app.display().to_string()];
+            found.push(installation);
+        }
+    }
     found
 }
 
@@ -216,6 +267,14 @@ fn package_version(file: &Path) -> Option<String> {
 /// The command that uninstalls a client installed some way the app does not uninstall itself.
 fn uninstall_command(name: &str, kind: Kind) -> Option<&'static str> {
     let claude = name == "claude";
+    if name == "codex" {
+        return Some(match kind {
+            Kind::Npm => "npm uninstall -g @openai/codex",
+            Kind::Winget => "winget uninstall OpenAI.Codex",
+            Kind::Homebrew => "brew uninstall --cask codex",
+            _ => return None,
+        });
+    }
     Some(match kind {
         Kind::Npm if claude => "npm uninstall -g @anthropic-ai/claude-code",
         Kind::Npm => "npm uninstall -g opencode-ai",
@@ -235,9 +294,10 @@ fn newest_version(dir: &Path) -> Option<String> {
     names.filter_map(|name| Some((semver::Version::parse(&name).ok()?, name))).max().map(|(_, name)| name)
 }
 
-/// Claude Code's extension in each editor that has it (the newest version; VS Code keeps an
+/// The extension `id` in each editor that has it (the newest version; VS Code keeps an
 /// uninstalled one until it restarts, listed in .obsolete).
-fn extensions(places: &Places) -> Vec<Installation> {
+fn extensions(id: &str, places: &Places) -> Vec<Installation> {
+    let prefix = format!("{id}-");
     let mut found = Vec::new();
     for (folder, editor, cli) in EDITORS {
         let dir = places.home.join(folder).join("extensions");
@@ -249,10 +309,10 @@ fn extensions(places: &Places) -> Vec<Installation> {
         let newest = entries
             .flatten()
             .filter_map(|e| e.file_name().into_string().ok())
-            .filter(|name| name.starts_with(EXTENSION_PREFIX) && obsolete.get(name).is_none())
+            .filter(|name| name.starts_with(&prefix) && obsolete.get(name).is_none())
             .filter_map(|name| {
                 // anthropic.claude-code-2.1.314-win32-x64
-                let version = name[EXTENSION_PREFIX.len()..].split('-').next()?.to_string();
+                let version = name[prefix.len()..].split('-').next()?.to_string();
                 Some((semver::Version::parse(&version).ok()?, version, name))
             })
             .max();
@@ -260,28 +320,11 @@ fn extensions(places: &Places) -> Vec<Installation> {
             let mut installation = Installation::new(Kind::Extension, &dir.join(name));
             installation.version = Some(version);
             installation.editor = Some(editor.into());
-            installation.command = Some(format!("{cli} --uninstall-extension anthropic.claude-code"));
+            installation.command = Some(format!("{cli} --uninstall-extension {id}"));
             found.push(installation);
         }
     }
     found
-}
-
-/// The Claude desktop app: Windows' MSIX package or Squirrel install, or Claude.app.
-fn claude_desktop(places: &Places, entries: &[UninstallEntry]) -> Option<Installation> {
-    let mut candidates: Vec<PathBuf> = Vec::new();
-    if let Some(local) = &places.local_app_data {
-        candidates.push(local.join("AnthropicClaude").join("claude.exe"));
-        if let Ok(packages) = std::fs::read_dir(local.join("Packages")) {
-            candidates.extend(packages.flatten().filter(|e| e.file_name().to_string_lossy().starts_with("Claude_")).map(|e| e.path()));
-        }
-    }
-    candidates.extend(places.applications.iter().map(|d| d.join("Claude.app")));
-    let path = candidates.into_iter().find(|p| p.exists()).or_else(|| {
-        let entry = entries.iter().find(|e| e.name == "Claude" && e.publisher.as_deref().is_some_and(|p| p.contains("Anthropic")))?;
-        Some(PathBuf::from(entry.location.clone().unwrap_or_else(|| entry.key.clone())))
-    })?;
-    Some(Installation::new(Kind::ClaudeDesktop, &path))
 }
 
 /// The OpenCode desktop app: its uninstall entry (Windows) or OpenCode*.app (macOS).

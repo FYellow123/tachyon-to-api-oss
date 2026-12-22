@@ -5,7 +5,7 @@
 ## 概要
 
 ```
-Claude Code / OpenCode ──/v1/messages──▶ 本アプリ（127.0.0.1:8787） ──Cookie──▶ Tachyon
+Claude Code / Codex / OpenCode ──/v1/messages──▶ 本アプリ（127.0.0.1:8787） ──Cookie──▶ Tachyon
                                           │
                                           ├─ 新しいチャットでは system・tools・会話履歴を 1 つのメッセージにまとめる
                                           ├─ 会話中はその Tachyon チャットを使い続け、新しい部分だけを送る
@@ -13,7 +13,7 @@ Claude Code / OpenCode ──/v1/messages──▶ 本アプリ（127.0.0.1:8787
                                           └─ モデルの出力中の <tool_call> を tool_use に変換する
 ```
 
-エンドポイント：`/v1/messages`（ストリーミングと非ストリーミング）、`/v1/messages/count_tokens`、`/v1/models`、`/ping`（死活確認。Tachyon には接続しません）、`/health`（Tachyon に接続します）、`/mcp`（[社内ナレッジ検索](knowledge-search.ja.md)）。
+エンドポイント：`/v1/messages`（ストリーミングと非ストリーミング）、`/v1/responses` と `/codex/…`（[Codex](clients.ja.md#codex) 用の OpenAI Responses API）、`/v1/messages/count_tokens`、`/v1/models`、`/ping`（死活確認。Tachyon には接続しません）、`/health`（Tachyon に接続します）、`/mcp`（[社内ナレッジ検索](knowledge-search.ja.md)）。
 
 Tachyon には公開 API がないため、アプリは Web 版チャットの内部のインターフェースを呼び出しています。
 

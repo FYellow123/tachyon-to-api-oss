@@ -88,19 +88,20 @@ pub(super) async fn install(http: &reqwest::Client, work: &Path, report: &dyn Re
         command.arg("/S");
         run(command, INSTALL_TIMEOUT).await?;
     } else {
-        install_app(&dest, work).await?;
+        install_app(&dest, work, None).await?;
     }
     Ok(version)
 }
 
-/// macOS: mount the disk image, copy the app out of it, unmount.
-async fn install_app(dmg: &Path, work: &Path) -> Result<(), Problem> {
+/// macOS: mount the disk image, copy the app out of it, unmount. `team`: only an app that this
+/// team at Apple signed (nothing else vouches for the download).
+pub(super) async fn install_app(dmg: &Path, work: &Path, team: Option<&str>) -> Result<(), Problem> {
     let mount = work.join("mount");
     std::fs::create_dir_all(&mount).map_err(|e| Problem::new("file.create").arg("path", mount.display()).because(e))?;
     let mut attach = Command::new("hdiutil");
     attach.args(["attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint"]).arg(&mount).arg(dmg);
     run(attach, Duration::from_secs(300)).await?;
-    let copied = copy_app(&mount).await;
+    let copied = copy_app(&mount, team).await;
     let mut detach = Command::new("hdiutil");
     detach.args(["detach", "-force"]).arg(&mount);
     if let Err(e) = run(detach, Duration::from_secs(60)).await {
@@ -109,7 +110,7 @@ async fn install_app(dmg: &Path, work: &Path) -> Result<(), Problem> {
     copied
 }
 
-async fn copy_app(mount: &Path) -> Result<(), Problem> {
+async fn copy_app(mount: &Path, team: Option<&str>) -> Result<(), Problem> {
     let app = std::fs::read_dir(mount)
         .map_err(|e| Problem::new("file.read").arg("path", mount.display()).because(e))?
         .flatten()
@@ -117,6 +118,13 @@ async fn copy_app(mount: &Path) -> Result<(), Problem> {
         .find(|p| p.extension().is_some_and(|x| x == "app"))
         .ok_or_else(|| Problem::new("opencode.no_app"))?;
     let name = app.file_name().ok_or_else(|| Problem::new("opencode.no_app"))?.to_os_string();
+    if let Some(team) = team {
+        // Without a requirement any signature would do, one that names nobody included.
+        let mut verify = Command::new("/usr/bin/codesign");
+        verify.args(["--verify", "--deep", "--strict"]);
+        verify.arg(format!("-R=anchor apple generic and certificate leaf[subject.OU] = \"{team}\"")).arg(&app);
+        run(verify, Duration::from_secs(300)).await?;
+    }
     let home = std::env::home_dir().ok_or_else(|| Problem::new("clients.no_home"))?;
     let mut last = Problem::new("opencode.no_app");
     for folder in [Path::new("/Applications").to_path_buf(), home.join("Applications")] {

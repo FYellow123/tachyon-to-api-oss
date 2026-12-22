@@ -25,12 +25,16 @@ impl Scratch {
         let dir = std::env::temp_dir().join(format!("tachyon-routing-test-{}-{n}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let router = Router::new(dir.join("state.json"), dir.join("claude"), dir.join("opencode"));
+        let router = Router::new(dir.join("state.json"), dir.join("claude"), dir.join("codex"), dir.join("opencode"));
         Self { dir, router }
     }
 
     pub(super) fn claude(&self) -> PathBuf {
         self.router.config_path(Client::ClaudeCode)
+    }
+
+    pub(super) fn codex(&self) -> PathBuf {
+        self.router.config_path(Client::Codex)
     }
 
     pub(super) fn opencode(&self) -> PathBuf {
@@ -66,11 +70,14 @@ pub(super) fn target(models: &[&str]) -> Target {
     Target {
         url: proxy_url("127.0.0.1", 8787),
         key: client_key(""),
+        api_key: String::new(),
         default_model: "latest:CLAUDE_OPUS".into(),
         default_effort: "HIGH".into(),
         models: models.iter().map(|m| m.to_string()).collect(),
         info: HashMap::new(),
         language: "en",
         proxy: Default::default(),
+        claude: Default::default(),
+        codex: Default::default(),
     }
 }

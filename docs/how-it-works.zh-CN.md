@@ -5,7 +5,7 @@
 ## 概览
 
 ```
-Claude Code / OpenCode ──/v1/messages──▶ 本应用（127.0.0.1:8787） ──Cookie──▶ Tachyon
+Claude Code / Codex / OpenCode ──/v1/messages──▶ 本应用（127.0.0.1:8787） ──Cookie──▶ Tachyon
                                           │
                                           ├─ 新对话：把 system、tools 和历史压平成一条消息
                                           ├─ 同一会话一直用这个 Tachyon 对话，之后只发新增内容
@@ -13,7 +13,7 @@ Claude Code / OpenCode ──/v1/messages──▶ 本应用（127.0.0.1:8787）
                                           └─ 把模型输出里的 <tool_call> 转成 tool_use
 ```
 
-接口：`/v1/messages`（流式和非流式）、`/v1/messages/count_tokens`、`/v1/models`、`/ping`（存活检查，不连接 Tachyon）、`/health`（会连接 Tachyon），以及 `/mcp`（[公司知识搜索](knowledge-search.zh-CN.md)）。
+接口：`/v1/messages`（流式和非流式）、`/v1/responses` 和 `/codex/…`（供 [Codex](clients.zh-CN.md#codex) 使用的 OpenAI Responses API）、`/v1/messages/count_tokens`、`/v1/models`、`/ping`（存活检查，不连接 Tachyon）、`/health`（会连接 Tachyon），以及 `/mcp`（[公司知识搜索](knowledge-search.zh-CN.md)）。
 
 Tachyon 没有公开的 API，本应用调用的是它网页聊天的内部接口。
 

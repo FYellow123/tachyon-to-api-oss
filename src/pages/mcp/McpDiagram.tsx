@@ -1,11 +1,11 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { MCP_CLIENTS, onKnowledgeCall, type ClientId, type Link, type LinkId, type McpClientId, type SourceId, type Status } from "../../api";
+import { isClient, MCP_CLIENTS, onKnowledgeCall, type Link, type LinkId, type McpClientId, type SourceId, type Status } from "../../api";
 import { Dot } from "../../components/HealthDot";
 import { ortho, sendDot, useOnScreen, type Point } from "../../flow";
 import { clientName, linkText, serviceName, useI18n, type MessageKey, type Translate } from "../../i18n";
 
 // The MCP page's diagram (2026-11-27, the user's choice of two layouts): a tree from the top
-// down. Claude Code, OpenCode and Kiro, under them the app's MCP server, and under that the six
+// down. Claude Code, Codex, OpenCode and Kiro, under them the app's MCP server, and under that the six
 // systems it searches in one row (the user's order; the file server at the right end, 2026-12-01).
 // A system's box says how it is, so the page has no other list of them.
 //
@@ -23,8 +23,7 @@ const NODE_Y = 148;
 const NODE_H = 52; // a name and a state
 const HEIGHT = NODE_Y + NODE_H;
 const TIGHT = 620; // narrower than this, the systems' boxes stand closer and their text is smaller (status.css)
-// Whose call it is, as far as the User-Agent says: Kiro's is not known, so its dots start at the server.
-const isClient = (client: string): client is ClientId => client === "claude_code" || client === "opencode";
+// Whose call it is (isClient), as far as the User-Agent says: Kiro's is not known, so its dots start at the server.
 
 type Box = { x: number; w: number };
 type Layout = {
@@ -42,14 +41,15 @@ type Layout = {
 /// blurred border.
 function layout(width: number): Layout {
   const mid = Math.round(width / 2);
-  // An even width: the middle client and the server stand on the middle line, not half a pixel off it.
-  const box = Math.min(BOX_W, Math.floor((width - CLIENT_GAP * 2) / 3)) & ~1;
+  // An even width: the server stands on the middle line, not half a pixel off it.
+  const count = MCP_CLIENTS.length;
+  const box = Math.min(BOX_W, Math.floor((width - CLIENT_GAP * (count - 1)) / count)) & ~1;
   const gap = width < TIGHT ? 6 : 12;
   const node = Math.floor((width - gap * 5) / 6);
   const left = Math.floor((width - (node * 6 + gap * 5)) / 2);
   const server: Box = { x: mid - box / 2, w: box };
-  // The middle one over the server, one on each side of it.
-  const clients = Object.fromEntries(MCP_CLIENTS.map((client, i) => [client, { x: server.x + (i - 1) * (box + CLIENT_GAP), w: box }])) as Record<McpClientId, Box>;
+  // Side by side, with the server under the middle of the row.
+  const clients = Object.fromEntries(MCP_CLIENTS.map((client, i) => [client, { x: server.x + (i - (count - 1) / 2) * (box + CLIENT_GAP), w: box }])) as Record<McpClientId, Box>;
   const sources = Object.fromEntries(SOURCES.map((source, i) => [source, { x: left + i * (node + gap), w: node }])) as Record<SourceId, Box>;
   const center = (b: Box) => b.x + b.w / 2;
   const clientPoints = (client: McpClientId): Point[] => {
@@ -84,7 +84,7 @@ type Props = {
   onSmb: (enabled: boolean) => void; // the file server's switch
 };
 
-/// Claude Code, OpenCode and Kiro -> the app's MCP server -> SharePoint, Backlog, Confluence, Jira,
+/// Claude Code, Codex, OpenCode and Kiro -> the app's MCP server -> SharePoint, Backlog, Confluence, Jira,
 /// Bitbucket and the file server. A client lights up while the search is registered in it, a
 /// system while the clients can search it (the MCP switch is on and it is connected). Every
 /// search or read sends a dot to each system it asks, and one back when that system has answered.
@@ -303,7 +303,7 @@ export function McpDiagram({ status, busy, canConnect, onConnect, onClient, onSm
   // the lit lines, and the others in one path, which is not drawn where a lit one runs (the mask;
   // see FlowDiagram). Lines that share a stretch must be as long up to it, or their dashes do not
   // agree there. The systems' are: they share from the server on. The clients' share the end, and
-  // the middle one's way there is shorter than the others': so they are drawn from the server up,
+  // the inner ones' way there is shorter than the outer ones': so they are drawn from the server up,
   // sharing from the start, and the lit ones are a path of their own whose dashes run backwards
   // (".rev"), which is down, into the server.
   let lines: ReactNode = null;

@@ -1,5 +1,5 @@
 //! Starting a client right after the app installed it (the user's choice, 2026-11-12): Claude
-//! Code in a new terminal window, in the user's home folder; the OpenCode desktop app's window.
+//! Code or Codex in a new terminal window, in the user's home folder; a desktop app's window.
 //!
 //! Windows: the client is opened the way a double click opens it (ShellExecute), by a copy of
 //! this program that ends at once (`--launch`, launch_main). Two reasons, both met the hard way:
@@ -12,29 +12,42 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use super::{detect, Kind, Places};
+use super::{codex, detect, Kind, Places};
 use crate::routing::Client;
 
 /// The launcher: `--launch <program> <parameters> <folder>`; the app hands it the PATH to pass on.
 #[cfg(windows)]
 pub const LAUNCH_ARG: &str = "--launch";
 
-/// Start `client` as the app installs it. Returns what was started, for the log.
-pub fn launch(client: Client, places: &Places) -> Result<String, String> {
+/// Start `client` as the app installed it (`kind`). Returns what was started, for the log.
+pub fn launch(client: Client, kind: Kind, places: &Places) -> Result<String, String> {
     match client {
-        Client::ClaudeCode => {
-            let launcher = places.claude_launcher();
+        Client::Codex if kind == Kind::Desktop && cfg!(windows) => {
+            // An app from the Store has no program to start: Windows' shell knows it by its name.
+            let opened = Opened { name: "Codex", program: codex::SHELL_APP.into(), parameters: String::new(), folder: plain(&places.home)?, path: String::new() };
+            through_launcher(&opened)?;
+            Ok(opened.program)
+        }
+        Client::Codex if kind == Kind::Desktop => {
+            let installed = detect(client, places).into_iter().find(|i| i.kind == Kind::Desktop);
+            let Some(installed) = installed else { return Err("the desktop app is not found".into()) };
+            let opened = desktop_app("Codex", Path::new(&installed.path))?;
+            through_launcher(&opened)?;
+            Ok(opened.program)
+        }
+        Client::ClaudeCode | Client::Codex => {
+            let launcher = if client == Client::Codex { places.codex_command() } else { places.claude_launcher() };
             if !launcher.exists() {
                 return Err(format!("{} is not there", launcher.display()));
             }
-            let opened = terminal(&places.home, &launcher, windows_terminal(places).as_deref())?;
+            let opened = terminal(&places.home, &launcher)?;
             through_launcher(&opened)?;
             Ok(format!("{} in {}", launcher.display(), opened.name))
         }
         Client::Opencode => {
             let installed = detect(client, places).into_iter().find(|i| i.kind == Kind::Desktop);
             let Some(installed) = installed else { return Err("the desktop app is not found".into()) };
-            let opened = desktop_app(Path::new(&installed.path))?;
+            let opened = desktop_app("OpenCode", Path::new(&installed.path))?;
             through_launcher(&opened)?;
             Ok(opened.program)
         }
@@ -44,7 +57,7 @@ pub fn launch(client: Client, places: &Places) -> Result<String, String> {
 /// What to open, as ShellExecute (Windows) or `open` (macOS) takes it.
 #[derive(Debug, PartialEq)]
 struct Opened {
-    /// For the log: "Windows Terminal", "a PowerShell window", "Terminal", the app.
+    /// For the log: "a PowerShell window", "Terminal", the app.
     name: &'static str,
     program: String,
     parameters: String,
@@ -55,17 +68,14 @@ struct Opened {
     path: String,
 }
 
-/// Windows Terminal's command (an app execution alias), when it is installed.
-fn windows_terminal(places: &Places) -> Option<PathBuf> {
-    let wt = places.local_app_data.as_ref()?.join("Microsoft").join("WindowsApps").join("wt.exe");
-    // An alias is a reparse point: exists() cannot follow it, its entry is there all the same.
-    (cfg!(windows) && wt.symlink_metadata().is_ok()).then_some(wt)
-}
-
-/// A new terminal window in `home` that runs `launcher`: Windows Terminal when there is one
-/// (`wt`), else a PowerShell window. PowerShell stays open when Claude Code ends, so that
-/// typing `claude` starts it again; it runs without the user's profile.
-fn terminal(home: &Path, launcher: &Path, wt: Option<&Path>) -> Result<Opened, String> {
+/// A new terminal window in `home` that runs `launcher`. PowerShell stays open when the client
+/// ends, so that typing its name starts it again; it runs without the user's profile.
+///
+/// Windows shows it in the user's default terminal (Windows Terminal, on Windows 11). Not through
+/// `wt.exe`: with "run as administrator" on in its settings, Windows Terminal (1.25) hands the
+/// command to an elevated window of its own as `-- "<command>"` without escaping the quotes in
+/// it, and takes a command with arguments for the name of a program (0x80070002).
+fn terminal(home: &Path, launcher: &Path) -> Result<Opened, String> {
     if cfg!(target_os = "macos") {
         // Terminal opens a new window that runs the program, in the home folder.
         return Ok(Opened { name: "Terminal", program: "Terminal".into(), parameters: plain(launcher)?, folder: plain(home)?, path: String::new() });
@@ -74,24 +84,17 @@ fn terminal(home: &Path, launcher: &Path, wt: Option<&Path>) -> Result<Opened, S
     // PowerShell 7 there: the window sat in that, and the command never ran).
     // In PowerShell's single quotes only the quote itself is special.
     let shell = format!("-NoProfile -NoLogo -NoExit -Command \"& '{}'\"", plain(launcher)?.replace('\'', "''"));
-    let folder = plain(home)?;
     let path = launcher.parent().map(plain).transpose()?.unwrap_or_default();
-    Ok(match wt {
-        Some(wt) => {
-            let parameters = format!("-d \"{folder}\" powershell.exe {shell}");
-            Opened { name: "Windows Terminal", program: plain(wt)?, parameters, folder, path }
-        }
-        None => Opened { name: "a PowerShell window", program: "powershell.exe".into(), parameters: shell, folder, path },
-    })
+    Ok(Opened { name: "a PowerShell window", program: "powershell.exe".into(), parameters: shell, folder: plain(home)?, path })
 }
 
 /// `installed`: the desktop app's folder (Windows) or its bundle (macOS).
-fn desktop_app(installed: &Path) -> Result<Opened, String> {
-    let program = if cfg!(windows) { installed.join("OpenCode.exe") } else { installed.to_path_buf() };
+fn desktop_app(name: &'static str, installed: &Path) -> Result<Opened, String> {
+    let program = if cfg!(windows) { installed.join(format!("{name}.exe")) } else { installed.to_path_buf() };
     if !program.exists() {
         return Err(format!("{} is not there", program.display()));
     }
-    Ok(Opened { name: "OpenCode", program: plain(&program)?, parameters: String::new(), folder: plain(installed)?, path: String::new() })
+    Ok(Opened { name, program: plain(&program)?, parameters: String::new(), folder: plain(installed)?, path: String::new() })
 }
 
 /// A path that goes into a command line inside double quotes.
@@ -203,17 +206,13 @@ mod tests {
     fn what_opens_claude_code_in_a_terminal() {
         let home = Path::new(r"C:\Users\John Smith");
         let launcher = home.join(".local").join("bin").join("claude.exe");
-        let wt = Path::new(r"C:\Users\John Smith\AppData\Local\Microsoft\WindowsApps\wt.exe");
         let run = r#"-NoProfile -NoLogo -NoExit -Command "& 'C:\Users\John Smith\.local\bin\claude.exe'""#;
-        let opened = terminal(home, &launcher, Some(wt)).unwrap();
-        assert_eq!(opened.program, wt.display().to_string());
-        assert_eq!(opened.parameters, format!(r#"-d "C:\Users\John Smith" powershell.exe {run}"#));
+        let opened = terminal(home, &launcher).unwrap();
         assert_eq!((opened.folder.as_str(), opened.path.as_str()), (r"C:\Users\John Smith", r"C:\Users\John Smith\.local\bin"));
-        let opened = terminal(home, &launcher, None).unwrap();
         assert_eq!((opened.program.as_str(), opened.parameters.as_str()), ("powershell.exe", run));
         // PowerShell's own quote is doubled.
         let quote = Path::new(r"C:\Users\O'Brien\.local\bin\claude.exe");
-        assert!(terminal(home, quote, None).unwrap().parameters.ends_with(r#""& 'C:\Users\O''Brien\.local\bin\claude.exe'""#));
+        assert!(terminal(home, quote).unwrap().parameters.ends_with(r#""& 'C:\Users\O''Brien\.local\bin\claude.exe'""#));
     }
 
     #[test]
@@ -228,7 +227,7 @@ mod tests {
     fn the_launcher_hands_on_the_path() {
         let home = Path::new(r"C:\Users\John Smith");
         let launcher = home.join(".local").join("bin").join("claude.exe");
-        let opened = terminal(home, &launcher, None).unwrap();
+        let opened = terminal(home, &launcher).unwrap();
         let command = launcher_command(Path::new(r"C:\app\tachyon-to-api.exe"), &opened);
         let args: Vec<_> = command.get_args().collect();
         assert_eq!(args, [LAUNCH_ARG, opened.program.as_str(), opened.parameters.as_str(), opened.folder.as_str()]);
@@ -242,15 +241,13 @@ mod tests {
     /// Opens a real window (PATH as the test has it; the_launcher_hands_on_the_path covers the
     /// rest): run by hand, `cargo test launch_for_real -- --ignored --nocapture`,
     /// with TTA_LAUNCH_HOME (a folder, best with a space in its name) and TTA_LAUNCH_PROGRAM (a
-    /// console program that stays open, standing in for claude.exe); TTA_LAUNCH_NO_WT: as if
-    /// Windows Terminal were not installed. Then look at the window (see pitfalls.md).
+    /// console program that stays open, standing in for claude.exe). Then look at the window (see pitfalls.md).
     #[test]
     #[ignore]
     fn launch_for_real() {
         let home = PathBuf::from(std::env::var_os("TTA_LAUNCH_HOME").expect("TTA_LAUNCH_HOME"));
         let program = PathBuf::from(std::env::var_os("TTA_LAUNCH_PROGRAM").expect("TTA_LAUNCH_PROGRAM"));
-        let wt = windows_terminal(&Places::for_user().unwrap()).filter(|_| std::env::var_os("TTA_LAUNCH_NO_WT").is_none());
-        let opened = terminal(&home, &program, wt.as_deref()).unwrap();
+        let opened = terminal(&home, &program).unwrap();
         println!("{opened:?}");
         shell_open(&opened.program, &opened.parameters, &opened.folder).unwrap();
     }

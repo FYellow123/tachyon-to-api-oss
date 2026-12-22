@@ -5,16 +5,17 @@
 //!   tools run without asking. A second rule there lets it read the folder of the files the
 //!   `read` tool hands over (knowledge/originals.rs): it asks before reading outside the
 //!   project, and refuses when nobody is there to ask (`claude -p`).
+//! - Codex: `mcp_servers.tachyon-to-api` in its config.toml, its tools approved.
 //! - OpenCode: `mcp.servers.tachyon-to-api` in its global config. It reads that folder without
 //!   asking (2.4.3, `opencode run`), so it gets no rule.
 //! - Kiro (the IDE and the CLI share ~/.kiro/settings/mcp.json): `mcpServers.tachyon-to-api`,
 //!   its tools auto-approved. Kiro is no client of the routing (its agent uses the Kiro account's
 //!   models); it only gets the search (the user's choice, 2026-11-16).
 //!
-//! Which of the three get it is the user's: a switch each, under the MCP switch (McpClient).
+//! Which of the four get it is the user's: a switch each, under the MCP switch (McpClient).
 //!
 //! Files are only written when something changes; the rest of each file is kept (the JSONC
-//! comments of an OpenCode config are lost on a write, as with routing).
+//! comments of an OpenCode config are lost on a write, as with routing; Codex's TOML keeps its own).
 
 use std::path::{Path, PathBuf};
 
@@ -22,7 +23,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
 use super::claude::{claude_config_dir, claude_json, claude_settings_in};
-use super::files::{absent, dumps, get, loads, read, set, write};
+use super::codex::{self, codex_home};
+use super::files::{absent, get, read, set, write};
+use super::formats::Format;
 use super::opencode::{opencode_config_dir, opencode_config_in};
 use super::Client;
 use crate::problem::Problem;
@@ -31,23 +34,28 @@ use crate::server::MCP_SERVER_NAME;
 /// OpenCode gives an MCP request 5 seconds by default; reading a big PDF takes longer.
 const OPENCODE_TIMEOUT_MS: u64 = 150_000;
 
-/// What the MCP server is registered in: the two clients, and Kiro. Each has a switch of its own
+/// The same for Codex (its default is a minute).
+const CODEX_TIMEOUT_SECONDS: u64 = 150;
+
+/// What the MCP server is registered in: the three clients, and Kiro. Each has a switch of its own
 /// under the MCP switch ([knowledge.clients]; the user's choice, 2026-11-27).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum McpClient {
     ClaudeCode,
+    Codex,
     Opencode,
     Kiro,
 }
 
 impl McpClient {
-    pub const ALL: [McpClient; 3] = [McpClient::ClaudeCode, McpClient::Opencode, McpClient::Kiro];
+    pub const ALL: [McpClient; 4] = [McpClient::ClaudeCode, McpClient::Codex, McpClient::Opencode, McpClient::Kiro];
 
     /// Its id in the window (as serialized).
     pub fn id(self) -> &'static str {
         match self {
             McpClient::ClaudeCode => Client::ClaudeCode.id(),
+            McpClient::Codex => Client::Codex.id(),
             McpClient::Opencode => Client::Opencode.id(),
             McpClient::Kiro => "kiro",
         }
@@ -57,6 +65,7 @@ impl McpClient {
     pub fn name(self) -> &'static str {
         match self {
             McpClient::ClaudeCode => Client::ClaudeCode.name(),
+            McpClient::Codex => Client::Codex.name(),
             McpClient::Opencode => Client::Opencode.name(),
             McpClient::Kiro => "Kiro",
         }
@@ -66,6 +75,7 @@ impl McpClient {
     pub fn client(self) -> Option<Client> {
         match self {
             McpClient::ClaudeCode => Some(Client::ClaudeCode),
+            McpClient::Codex => Some(Client::Codex),
             McpClient::Opencode => Some(Client::Opencode),
             McpClient::Kiro => None,
         }
@@ -76,6 +86,7 @@ impl From<Client> for McpClient {
     fn from(client: Client) -> Self {
         match client {
             Client::ClaudeCode => McpClient::ClaudeCode,
+            Client::Codex => McpClient::Codex,
             Client::Opencode => McpClient::Opencode,
         }
     }
@@ -84,6 +95,7 @@ impl From<Client> for McpClient {
 pub struct McpRegistry {
     claude_json: PathBuf,
     claude_settings: PathBuf,
+    codex_config: PathBuf,
     opencode_dir: PathBuf,
     kiro_json: PathBuf,
     /// The folder of the files the `read` tool hands over, which the clients are let read.
@@ -91,8 +103,8 @@ pub struct McpRegistry {
 }
 
 impl McpRegistry {
-    pub fn new(claude_json: PathBuf, claude_settings: PathBuf, opencode_dir: PathBuf, kiro_json: PathBuf) -> Self {
-        Self { claude_json, claude_settings, opencode_dir, kiro_json, originals: None }
+    pub fn new(claude_json: PathBuf, claude_settings: PathBuf, codex_config: PathBuf, opencode_dir: PathBuf, kiro_json: PathBuf) -> Self {
+        Self { claude_json, claude_settings, codex_config, opencode_dir, kiro_json, originals: None }
     }
 
     /// The clients may read `originals` without asking, while the server is registered.
@@ -104,7 +116,7 @@ impl McpRegistry {
     /// MCP servers in .claude.json: in $CLAUDE_CONFIG_DIR when that is set, else in the home folder.
     pub fn for_user() -> Option<Self> {
         let kiro_json = kiro_dir()?.join("settings").join("mcp.json");
-        Some(Self::new(claude_json()?, claude_settings_in(&claude_config_dir()?), opencode_config_dir()?, kiro_json))
+        Some(Self::new(claude_json()?, claude_settings_in(&claude_config_dir()?), codex::config_in(&codex_home()?), opencode_config_dir()?, kiro_json))
     }
 
     /// Add or update the entry for the proxy at `url`; true when a file changed.
@@ -122,6 +134,10 @@ impl McpRegistry {
                 let rules = self.claude_rules();
                 let allowed = edit(&self.claude_settings, ALLOW, |data, _| allow(data, &rules, true))?;
                 Ok(server || allowed)
+            }
+            McpClient::Codex => {
+                let entry = codex::mcp_entry(&endpoint, key, CODEX_TIMEOUT_SECONDS);
+                edit(&self.codex_config, &codex_server(), |data, key| set(data, key, &entry))
             }
             McpClient::Opencode => {
                 let mut entry = json!({"type": "remote", "url": endpoint, "oauth": false, "timeout": {"execution": OPENCODE_TIMEOUT_MS}});
@@ -144,6 +160,7 @@ impl McpRegistry {
                 let allowed = edit(&self.claude_settings, ALLOW, |data, _| allow(data, &rules, false))?;
                 Ok(server || allowed)
             }
+            McpClient::Codex => edit(&self.codex_config, &codex_server(), |data, key| set(data, key, &absent())),
             McpClient::Opencode => {
                 let path = opencode_config_in(&self.opencode_dir);
                 edit(&path, &opencode_server(), |data, key| set(data, key, &absent()))
@@ -195,18 +212,23 @@ fn claude_server() -> String {
     format!("mcpServers.{MCP_SERVER_NAME}")
 }
 
+fn codex_server() -> String {
+    format!("mcp_servers.{MCP_SERVER_NAME}")
+}
+
 fn opencode_server() -> String {
     format!("mcp.servers.{MCP_SERVER_NAME}")
 }
 
 const ALLOW: &str = "permissions.allow";
 
-/// Change the dotted `key` of a JSON(C) file; written only if that changed it (a missing file
+/// Change the dotted `key` of a config file; written only if that changed it (a missing file
 /// stays missing unless something is added).
 fn edit(path: &Path, key: &str, change: impl FnOnce(&mut Map<String, Value>, &str)) -> Result<bool, Problem> {
     let text = read(path).map_err(|e| Problem::new("file.read").arg("path", path.display()).because(e))?;
+    let format = Format::of(path);
     let mut data = match &text {
-        Some(text) => loads(text).map_err(|e| Problem::new("file.parse").arg("path", path.display()).within(e))?,
+        Some(text) => format.loads(text).map_err(|e| Problem::new("file.parse").arg("path", path.display()).within(e))?,
         None => Map::new(),
     };
     // Only the key is looked at: .claude.json is large, and read on every check.
@@ -215,7 +237,7 @@ fn edit(path: &Path, key: &str, change: impl FnOnce(&mut Map<String, Value>, &st
     if get(&data, key) == before {
         return Ok(false);
     }
-    write(path, &dumps(&data)).map_err(|e| Problem::new("file.write").arg("path", path.display()).because(e))?;
+    write(path, &format.dumps(text.as_deref(), &data)).map_err(|e| Problem::new("file.write").arg("path", path.display()).because(e))?;
     Ok(true)
 }
 

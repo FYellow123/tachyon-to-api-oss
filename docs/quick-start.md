@@ -2,7 +2,7 @@
 
 English | [日本語](quick-start.ja.md) | [中文](quick-start.zh-CN.md) · [Back to README](../README.md)
 
-From installing to using Tachyon's models in Claude Code or OpenCode: six steps, about 5 minutes. Use either client, or both; every step below shows both of them. The screenshots are the dark interface on Windows 11; the app follows the system's light or dark setting, and what differs on macOS is described in words.
+From installing to using Tachyon's models in Claude Code, Codex or OpenCode: six steps, about 5 minutes. Use any of the three clients, or all of them; the steps below show Claude Code and OpenCode, and [Codex](clients.md#codex) works the same way. The screenshots are the dark interface on Windows 11; the app follows the system's light or dark setting, and what differs on macOS is described in words.
 
 ## 1. Install
 
@@ -27,11 +27,11 @@ When the login succeeds the window closes, and the **Tachyon login** card on the
 
 ## 3. Turn on a routing switch
 
-The **Routing** card on the **Status** page has one switch for Claude Code and one for OpenCode. Turn on the one you want to use (or both).
+The **Routing** card on the **Status** page has a switch each for Claude Code, Codex and OpenCode. Turn on the ones you want to use.
 
 With a switch on, the line from that client to the proxy and on to Tachyon lights up in the route map, and the state at the top right of the window turns to a green **Running**.
 
-**When Claude Code or OpenCode is not installed on the computer yet**, there is an **Install** button in place of its switch. Click it: the app downloads and installs the client, then turns its switch on and starts it (see [Installing and uninstalling](clients.md#installing-and-uninstalling-claude-code-and-opencode)).
+**When Claude Code, Codex or OpenCode is not installed on the computer yet**, there is an **Install** button in place of its switch. Click it: the app downloads and installs the client, then turns its switch on and starts it (see [Installing and uninstalling](clients.md#installing-and-uninstalling-claude-code-codex-and-opencode)).
 
 ## 4. Open a new session
 
@@ -39,13 +39,15 @@ With a switch on, the line from that client to the proxy and on to Tachyon light
 
 **Claude Code**: open a new terminal window and run `claude`.
 
+**Codex**: run `codex` in a new terminal window, or start the desktop app or your editor again. `/model` (in the desktop app, the model name under the input box) lists Tachyon's models; see [Codex](clients.md#codex) for how that looks when Codex is logged in.
+
 **OpenCode**: open OpenCode (the desktop app from the Start menu or its desktop shortcut; the command-line version by running `opencode` in a terminal). **Tachyon / …** under the input box is the current model.
 
 ## 5. Choose a model
 
 You do not have to: the default is the model chosen on the **Default model** card of the status page (see [Default model](clients.md#default-model)).
 
-**Claude Code**: type `/model`. The list shows Tachyon's chat models, with the price and whether images are supported in the description. Choose with the up and down keys; the left and right keys change the effort.
+**Claude Code**: type `/model`. The list shows Tachyon's chat models, with the price and whether images are supported in the description. (If Claude Code is logged in, its own models stay in the list and Tachyon's are added: see [When Claude Code has its own login](clients.md#when-claude-code-has-its-own-login).) Choose with the up and down keys; the left and right keys change the effort.
 
 **OpenCode**: click the model name under the input box to open the model list and type `Tachyon` in the search box: the models the app provides have **(Tachyon)** after their names. OpenCode's own models in the list do not go through this app.
 
@@ -63,6 +65,6 @@ Every request appears on the app's **Requests** page: which client sent it, whic
 
 - **Let the model search the company's Confluence, Jira, Bitbucket, Backlog, SharePoint and file server**: click a system on the **Connections** page (in the **Company knowledge MCP** group of the navigation) to connect it. See [Company knowledge search](knowledge-search.md#connecting).
 
-- **The app keeps running in the tray after you close the main window.** The icon is at the bottom-right of the taskbar, next to the clock (macOS: the menu bar). To stop it, choose **Quit** in the tray menu: the Claude Code and OpenCode settings are restored. See [The tray icon](using-the-app.md#the-tray-icon).
+- **The app keeps running in the tray after you close the main window.** The icon is at the bottom-right of the taskbar, next to the clock (macOS: the menu bar). To stop it, choose **Quit** in the tray menu: the Claude Code, Codex and OpenCode settings are restored. See [The tray icon](using-the-app.md#the-tray-icon).
 
 - **When something goes wrong**: start with the [common questions](faq.md).

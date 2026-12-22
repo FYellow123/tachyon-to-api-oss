@@ -70,6 +70,22 @@ const MESSAGES: &[(&str, [&str; 3])] = &[
         ],
     ),
     (
+        "notify.installed.codex",
+        [
+            "Codex {version} をインストールしました。新しく開いたターミナルで codex と入力すると起動します。",
+            "Codex {version} 已安装。在新打开的终端里输入 codex 即可启动。",
+            "Codex {version} is installed. Type codex in a new terminal window to start it.",
+        ],
+    ),
+    (
+        "notify.installed.codex_desktop",
+        [
+            "ChatGPT デスクトップ版（Codex を含む）{version} をインストールしました。スタートメニュー（macOS：アプリケーション）から起動できます。",
+            "ChatGPT 桌面版（含 Codex）{version} 已安装，可以从开始菜单（macOS：应用程序）打开。",
+            "The ChatGPT desktop app {version}, with Codex in it, is installed. Open it from the Start menu (macOS: Applications).",
+        ],
+    ),
+    (
         "notify.installed.opencode",
         [
             "OpenCode デスクトップ版 {version} をインストールしました。スタートメニュー（macOS：アプリケーション）から起動できます。",
@@ -83,6 +99,22 @@ const MESSAGES: &[(&str, [&str; 3])] = &[
             "Claude Code {version} をインストールし、新しいターミナルで起動しました。次回からは、新しく開いたターミナルで claude と入力すると起動します。",
             "Claude Code {version} 已安装，并已在新的终端窗口里启动。以后在新打开的终端里输入 claude 即可启动。",
             "Claude Code {version} is installed and running in a new terminal window. From now on, type claude in a new terminal window to start it.",
+        ],
+    ),
+    (
+        "notify.installed.codex.started",
+        [
+            "Codex {version} をインストールし、新しいターミナルで起動しました。次回からは、新しく開いたターミナルで codex と入力すると起動します。",
+            "Codex {version} 已安装，并已在新的终端窗口里启动。以后在新打开的终端里输入 codex 即可启动。",
+            "Codex {version} is installed and running in a new terminal window. From now on, type codex in a new terminal window to start it.",
+        ],
+    ),
+    (
+        "notify.installed.codex_desktop.started",
+        [
+            "ChatGPT デスクトップ版（Codex を含む）{version} をインストールし、起動しました。次回からはスタートメニュー（macOS：アプリケーション）から起動できます。",
+            "ChatGPT 桌面版（含 Codex）{version} 已安装并已打开。以后可以从开始菜单（macOS：应用程序）打开。",
+            "The ChatGPT desktop app {version}, with Codex in it, is installed and open. From now on, open it from the Start menu (macOS: Applications).",
         ],
     ),
     (

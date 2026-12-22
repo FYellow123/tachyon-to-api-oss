@@ -146,12 +146,19 @@ fn kiro_ide_or_cli_found_any_way() {
 }
 
 #[test]
-fn claude_desktop_counts_as_claude_code() {
+fn claude_desktop_is_not_claude_code() {
     let s = Scratch::new();
-    std::fs::create_dir_all(s.places.local_app_data.as_ref().unwrap().join("Packages").join("Claude_pzs8sxrjxfjjc")).unwrap();
-    let found = detect_with(Client::ClaudeCode, &s.places, &[]);
-    assert_eq!(kinds(&found), [Kind::ClaudeDesktop]);
-    assert!(!found[0].removable && found[0].command.is_none());
+    let local = s.places.local_app_data.clone().unwrap();
+    std::fs::create_dir_all(local.join("Packages").join("Claude_pzs8sxrjxfjjc")).unwrap();
+    s.put(&local.join("AnthropicClaude").join("claude.exe"), "");
+    std::fs::create_dir_all(s.root.join("Applications").join("Claude.app")).unwrap();
+    // Its command in WindowsApps, which is on PATH.
+    let mut places = s.places.clone();
+    let alias = local.join("Microsoft").join("WindowsApps");
+    s.put(&alias.join(Scratch::exe("claude")), "");
+    places.path.push(alias);
+    let entry = UninstallEntry { name: "Claude".into(), ..Default::default() };
+    assert!(detect_with(Client::ClaudeCode, &places, &[entry]).is_empty());
 }
 
 #[test]
@@ -163,7 +170,6 @@ fn opencode_desktop_from_its_uninstall_entry() {
     let entry = UninstallEntry {
         key: "HKCU|64|{guid}".into(),
         name: "OpenCode 2.2.5".into(),
-        publisher: Some("OpenCode".into()),
         version: None,
         location: None,
         uninstall: Some(format!("\"{}\" /currentuser", folder.join("Uninstall OpenCode.exe").display())),
@@ -218,4 +224,55 @@ fn programs_of_command_lines() {
     assert_eq!(program_of("").as_deref(), None);
     // Lower-casing this "İ" makes it a byte longer: the cut is made in the text as it is.
     assert_eq!(program_of("C:\\Users\\İlker\\Uninstall.EXE /S").as_deref(), Some("C:\\Users\\İlker\\Uninstall.EXE"));
+}
+
+#[test]
+fn codex_is_found_however_it_is_installed() {
+    let root = crate::testing::temp_dir("detect-codex");
+    let places = Places::under(&root);
+    assert!(detect_with(Client::Codex, &places, &[]).is_empty());
+    let file = |path: PathBuf, text: &str| {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    };
+    // The desktop app from the Store, npm's command, and the extension (the newest of two).
+    let package = root.join("WindowsApps").join("OpenAI.Codex_26.1.2.0_x64__x");
+    let entry = UninstallEntry { name: "OpenAI.Codex".into(), version: Some("26.1.2.0".into()), location: Some(package.display().to_string()), ..Default::default() };
+    let command = if cfg!(windows) { "codex.cmd" } else { "codex" };
+    file(root.join("bin").join(command), "");
+    file(root.join("bin").join("node_modules").join("@openai").join("codex").join("package.json"), r#"{"version": "0.179.0"}"#);
+    for version in ["26.1204.51411", "26.1215.61830"] {
+        file(places.home.join(".vscode").join("extensions").join(format!("openai.chatgpt-{version}-win32-x64")).join("package.json"), "{}");
+    }
+    file(places.home.join(".vscode").join("extensions").join("openai.codex-audio-26.1215.61830").join("package.json"), "{}");
+    let found = detect_with(Client::Codex, &places, &[entry]);
+    let shown: Vec<(Kind, Option<&str>, bool)> = found.iter().map(|i| (i.kind, i.version.as_deref(), i.removable)).collect();
+    assert_eq!(shown, [(Kind::Desktop, Some("26.1.2.0"), true), (Kind::Npm, Some("0.179.0"), false), (Kind::Extension, Some("26.1215.61830"), false)]);
+    assert_eq!(found[1].command.as_deref(), Some("npm uninstall -g @openai/codex"));
+    assert_eq!(found[2].command.as_deref(), Some("code --uninstall-extension openai.chatgpt"));
+    // Claude Code is not taken for it, nor it for Claude Code.
+    assert!(detect_with(Client::ClaudeCode, &places, &[]).is_empty());
+    file(places.codex_dir.join("config.toml"), "");
+    assert_eq!(data_paths(Client::Codex, &places), std::slice::from_ref(&places.codex_dir));
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+/// OpenAI's own installer: a folder of links into Codex's folder on Windows.
+#[cfg(windows)]
+#[test]
+fn codexs_standalone_install_can_be_removed() {
+    let root = crate::testing::temp_dir("detect-codex-native");
+    let places = Places::under(&root);
+    let current = places.codex_standalone().join("current");
+    std::fs::create_dir_all(&current).unwrap();
+    std::fs::write(current.join("codex-package.json"), r#"{"version": "0.179.0"}"#).unwrap();
+    let command = places.codex_command();
+    std::fs::create_dir_all(command.parent().unwrap()).unwrap();
+    std::fs::write(&command, "").unwrap();
+    let mut places = places;
+    places.path.push(command.parent().unwrap().to_path_buf()); // on PATH since the install
+    let found = detect_with(Client::Codex, &places, &[]);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!((found[0].kind, found[0].version.as_deref(), found[0].removable, found[0].removes.len()), (Kind::Native, Some("0.179.0"), true, 2));
+    std::fs::remove_dir_all(&root).unwrap();
 }

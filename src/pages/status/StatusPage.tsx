@@ -67,7 +67,7 @@ export function StatusPage({ status, onStatus, todayRequests, onOpenMcp, right }
           onMaster={(enabled) => run("master", () => api.setMaster(enabled))}
           onRouteNow={() => run("route_now", api.routeNow)}
           // Takes minutes and runs beside the rest; the row shows the progress and any failure.
-          onInstall={(client) => api.installClient(client).then(onStatus, () => {})}
+          onInstall={(client, kind) => api.installClient(client, kind).then(onStatus, () => {})}
           onOpenMcp={onOpenMcp}
         />
 

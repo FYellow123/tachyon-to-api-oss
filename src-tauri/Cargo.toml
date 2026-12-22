@@ -71,6 +71,9 @@ unpdf = { version = "0.55", default-features = false, features = ["fast-parse", 
 zip = { version = "9.1", default-features = false, features = ["deflate"] }
 quick-xml = "0.42"
 flate2 = "1"
+# Codex: its config.toml is edited in place (comments and layout stay), its release package is a tar.
+toml_edit = "0.25"
+tar = { version = "0.4", default-features = false }
 # Text files that are not UTF-8 (Shift_JIS, common in Japanese repositories).
 encoding_rs = "0.8"
 

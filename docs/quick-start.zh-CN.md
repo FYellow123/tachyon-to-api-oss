@@ -2,7 +2,7 @@
 
 [English](quick-start.md) | [日本語](quick-start.ja.md) | 中文 · [返回 README](../README.zh-CN.md)
 
-从安装到在 Claude Code 或 OpenCode 里用上 Tachyon 的模型，一共六步，大约 5 分钟。两个客户端用哪个都行，也可以都用；下面每一步都把两边的画面放在一起。截图是 Windows 11 上的深色界面；应用跟随系统的深浅色，macOS 上的不同之处用文字说明。
+从安装到在 Claude Code、Codex 或 OpenCode 里用上 Tachyon 的模型，一共六步，大约 5 分钟。三个客户端用哪个都行，也可以都用；下面每一步放的是 Claude Code 和 OpenCode 的画面，[Codex](clients.zh-CN.md#codex) 用法相同。截图是 Windows 11 上的深色界面；应用跟随系统的深浅色，macOS 上的不同之处用文字说明。
 
 ## 1. 安装
 
@@ -27,11 +27,11 @@
 
 ## 3. 打开路由开关
 
-**状态**页的**路由**卡片里，Claude Code 和 OpenCode 各有一个开关。打开你要用的那个（可以两个都开）。
+**状态**页的**路由**卡片里，Claude Code、Codex 和 OpenCode 各有一个开关。打开你要用的（可以都开）。
 
 开关打开后，线路图里从这个客户端到代理、再到 Tachyon 的线会亮起，窗口右上角的状态变成绿色的**运行中**。
 
-**电脑上还没有安装 Claude Code 或 OpenCode 时**，开关的位置是一个**安装**按钮。点一下，应用会自己下载并安装，装好后自动打开开关并启动它（见[安装和卸载](clients.zh-CN.md#安装和卸载-claude-code-与-opencode)）。
+**电脑上还没有安装 Claude Code、Codex 或 OpenCode 时**，开关的位置是一个**安装**按钮。点一下，应用会自己下载并安装，装好后自动打开开关并启动它（见[安装和卸载](clients.zh-CN.md#安装和卸载-claude-codecodex-与-opencode)）。
 
 ## 4. 开一个新会话
 
@@ -39,13 +39,15 @@
 
 **Claude Code**：打开一个新的终端窗口，运行 `claude`。
 
+**Codex**：在新的终端窗口里运行 `codex`，或者重新启动桌面版、编辑器。`/model`（桌面版是输入框下面的模型名）里会列出 Tachyon 的模型；Codex 已登录时的样子见 [Codex](clients.zh-CN.md#codex)。
+
 **OpenCode**：打开 OpenCode（桌面版从开始菜单或桌面快捷方式打开；命令行版在终端里运行 `opencode`）。输入框下面显示的 **Tachyon / …** 就是当前的模型。
 
 ## 5. 选模型
 
 不选也可以：默认用状态页**默认模型**卡片里选的模型（见[默认模型](clients.zh-CN.md#默认模型)）。
 
-**Claude Code**：输入 `/model`，列表里是 Tachyon 的聊天模型，说明里写着价格和是否支持图片。用上下键选择，左右键调整 effort 档位。
+**Claude Code**：输入 `/model`，列表里是 Tachyon 的聊天模型，说明里写着价格和是否支持图片。（Claude Code 已登录时，它自己的模型也留在列表里，Tachyon 的模型加在其中：见 [Claude Code 已登录时](clients.zh-CN.md#claude-code-已登录时)。）用上下键选择，左右键调整 effort 档位。
 
 **OpenCode**：点输入框下面的模型名打开模型列表，在搜索框里输入 `Tachyon`，就能看到应用提供的模型（名字后面带 **(Tachyon)**）。列表里 OpenCode 自带的其他模型不经过本应用。
 
@@ -63,6 +65,6 @@
 
 - **让模型搜索公司的 Confluence、Jira、Bitbucket、Backlog、SharePoint 和文件服务器**：在**连接**页（导航的**公司知识 MCP** 组里）点要连接的系统。见[公司知识搜索](knowledge-search.zh-CN.md#连接)。
 
-- **关闭主窗口后应用仍在托盘里运行。** 图标在任务栏右下角的时钟旁边（macOS：菜单栏）。要停止，在托盘菜单里选**退出**：Claude Code 和 OpenCode 的设置会被还原。见[托盘图标](using-the-app.zh-CN.md#托盘图标)。
+- **关闭主窗口后应用仍在托盘里运行。** 图标在任务栏右下角的时钟旁边（macOS：菜单栏）。要停止，在托盘菜单里选**退出**：Claude Code、Codex 和 OpenCode 的设置会被还原。见[托盘图标](using-the-app.zh-CN.md#托盘图标)。
 
 - **遇到问题**：先看[常见问题](faq.zh-CN.md)。

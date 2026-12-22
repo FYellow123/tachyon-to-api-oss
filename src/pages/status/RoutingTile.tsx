@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Button, Progress, Switch, Text } from "@mantine/core";
-import { CLIENTS, onClientProgress, type ClientId, type ClientProgress, type ClientState, type Status } from "../../api";
+import { Button, Menu, Progress, Switch, Text } from "@mantine/core";
+import { CLIENTS, onClientProgress, type ClientId, type ClientProgress, type ClientState, type InstallKind, type Status } from "../../api";
 import { Tile } from "../../components/Tile";
 import { Reveal } from "../../components/Reveal";
 import { Smooth } from "../../components/Smooth";
 import { megabytes } from "../../format";
 import { flip } from "../../fx";
-import { clientName, useI18n, type Translate } from "../../i18n";
+import { clientName, useI18n, type MessageKey, type Translate } from "../../i18n";
 import { FlowDiagram } from "./FlowDiagram";
 
 type Props = {
@@ -15,7 +15,7 @@ type Props = {
   onSwitch: (client: ClientId, enabled: boolean) => void;
   onMaster: (enabled: boolean) => void;
   onRouteNow: () => void; // route Claude Code though sessions of it are running
-  onInstall: (client: ClientId) => void;
+  onInstall: (client: ClientId, kind?: InstallKind) => void; // kind: one of its `installs`; none: the usual one
   onOpenMcp: () => void; // the MCP box clicked in the diagram
 };
 
@@ -42,12 +42,15 @@ function useProgress(status: Status): Partial<Record<ClientId, ClientProgress>> 
 /// A routing switch per client, under the diagram of the requests going through the proxy (whose
 /// client boxes do the same when clicked); the master switch in the title row pauses all routing
 /// (the client switches are greyed out then and keep their state). A client that is not installed
-/// has an install button instead of its switch. What a row says only some of the time (a download's
+/// has an install button instead of its switch (with a choice, where the app can install more than
+/// one kind of it: Codex's command line or desktop app). What a row says only some of the time (a download's
 /// bar, why an install failed, that the routing is not on yet, that Claude Code waits for its
-/// running sessions to end) opens and closes.
+/// running sessions to end, that a client keeps its own models) opens and closes.
 export function RoutingTile({ status, busy, onSwitch, onMaster, onRouteNow, onInstall, onOpenMcp }: Props) {
   const { t, words } = useI18n();
   const progress = useProgress(status);
+  // Whose choice of what to install is open: by its button, or by its box in the diagram.
+  const [choosing, setChoosing] = useState<ClientId | null>(null);
   // How many sessions Claude Code's routing waits for, kept while that line closes.
   const sessions = useRef(0);
   const quitting = status.quitting !== null;
@@ -61,9 +64,20 @@ export function RoutingTile({ status, busy, onSwitch, onMaster, onRouteNow, onIn
       onChange={(event) => flip(event, onMaster)}
     />
   );
+  const installButton = (state: ClientState, installing: boolean, onClick?: () => void) => (
+    <Button size="xs" onClick={onClick} loading={installing} disabled={quitting || state.installs.length === 0 || state.busy !== null}>
+      {t("status.client.install")}
+    </Button>
+  );
   return (
     <Tile title={t("status.routing")} extra={master}>
-      <FlowDiagram status={status} busy={busy} onSwitch={onSwitch} onInstall={onInstall} onOpenMcp={onOpenMcp} />
+      <FlowDiagram
+        status={status}
+        busy={busy}
+        onSwitch={onSwitch}
+        onInstall={(client) => (status.clients[client].installs.length > 1 ? setChoosing(client) : onInstall(client))}
+        onOpenMcp={onOpenMcp}
+      />
       {CLIENTS.map((client) => {
         const state = status.clients[client];
         const installed = state.installations.length > 0;
@@ -76,6 +90,8 @@ export function RoutingTile({ status, busy, onSwitch, onMaster, onRouteNow, onIn
         const waiting = wanted && client === "claude_code" && status.waiting !== null;
         if (waiting) sessions.current = status.waiting ?? 0;
         const pending = wanted && !waiting;
+        // Logged in: it keeps its own models, and Tachyon's are only added.
+        const ownModels = installed && status.routed[client] && status.own_models[client];
         const total = downloading ? (progress[client]?.total ?? null) : null;
         const received = progress[client]?.received ?? 0;
         return (
@@ -88,7 +104,7 @@ export function RoutingTile({ status, busy, onSwitch, onMaster, onRouteNow, onIn
                 {/* tta-nums: the megabytes of a download count up several times a second. */}
                 <Text size="xs" c="dimmed" className="tta-nums">
                   {installed && !installing
-                    ? t(client === "claude_code" ? "status.routing.claude_code" : "status.routing.opencode")
+                    ? t(`status.routing.${client}` as MessageKey)
                     : installText(client, state, progress[client], t)}
                 </Text>
               </Smooth>
@@ -103,6 +119,11 @@ export function RoutingTile({ status, busy, onSwitch, onMaster, onRouteNow, onIn
               <Reveal show={pending}>
                 <Text size="xs" c="var(--tta-warn)" mt={4}>
                   {t("status.routing.pending")}
+                </Text>
+              </Reveal>
+              <Reveal show={ownModels}>
+                <Text size="xs" c="dimmed" mt={4}>
+                  {t("status.routing.own_models", { client: clientName(client, t) })}
                 </Text>
               </Reveal>
               {client === "claude_code" && (
@@ -124,15 +145,19 @@ export function RoutingTile({ status, busy, onSwitch, onMaster, onRouteNow, onIn
                 disabled={quitting || paused || busy.has(client)}
                 onChange={(event) => flip(event, (enabled) => onSwitch(client, enabled))}
               />
+            ) : state.installs.length > 1 ? (
+              <Menu position="bottom-end" withinPortal opened={choosing === client} onChange={(opened) => setChoosing(opened ? client : null)}>
+                <Menu.Target>{installButton(state, installing)}</Menu.Target>
+                <Menu.Dropdown>
+                  {state.installs.map((kind) => (
+                    <Menu.Item key={kind} onClick={() => onInstall(client, kind)}>
+                      {t(`status.client.install.${client}.${kind}` as MessageKey)}
+                    </Menu.Item>
+                  ))}
+                </Menu.Dropdown>
+              </Menu>
             ) : (
-              <Button
-                size="xs"
-                onClick={() => onInstall(client)}
-                loading={installing}
-                disabled={quitting || !state.installable || state.busy !== null}
-              >
-                {t("status.client.install")}
-              </Button>
+              installButton(state, installing, () => onInstall(client))
             )}
           </div>
         );
@@ -150,6 +175,6 @@ function installText(client: ClientId, state: ClientState, progress: ClientProgr
       : t("status.client.downloading_unknown", { received });
   }
   if (state.busy === "installing") return t("status.client.installing");
-  if (!state.installable) return t("status.client.not_installable");
-  return t(client === "claude_code" ? "status.client.missing.claude_code" : "status.client.missing.opencode");
+  if (state.installs.length === 0) return t("status.client.not_installable");
+  return t(`status.client.missing.${client}` as MessageKey);
 }

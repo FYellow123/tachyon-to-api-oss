@@ -9,8 +9,8 @@ import { asProblem, clientName, useI18n, type MessageKey } from "../../i18n";
 
 type Props = { status: Status; onStatus: (status: Status) => void };
 
-/// How Claude Code and OpenCode are installed. What the app installs (Claude Code's native
-/// install, the OpenCode desktop app) it uninstalls too; the other ways come with their command.
+/// How the clients are installed. What the app installs (native installs, desktop apps) it
+/// uninstalls too; the other ways come with their command.
 export function ClientsTile({ status, onStatus }: Props) {
   const { t, words } = useI18n();
   const [uninstalling, setUninstalling] = useState<ClientId | null>(null);
@@ -95,7 +95,7 @@ function InstallationRow({ installation, busy, uninstalling, onUninstall }: RowP
           <Text size="xs" c="dimmed" mt={4}>
             {installation.command
               ? t("settings.clients.by_command")
-              : t(installation.kind === "claude_desktop" ? "settings.clients.by_system.claude_desktop" : "settings.clients.by_system")}
+              : t("settings.clients.by_system")}
           </Text>
         )}
         {!installation.removable && installation.command && (

@@ -221,6 +221,12 @@ pub fn resolve_model(
     if known.contains(&norm) {
         return (norm, "pass-through".into());
     }
+    // A Claude row of Claude Code's /model list that keeps the family's name out of its id
+    // ("tachyon/opus-5-5", see routing/claude.rs picker_key).
+    let claude = format!("CLAUDE_{norm}");
+    if known.contains(&claude) {
+        return (claude, "pass-through".into());
+    }
     (resolve_default(default, known), format!("default {default}"))
 }
 

@@ -9,9 +9,9 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 
 use super::knowledge::ensure_mcp;
-use super::switches::{apply_routing, restore_failed, routing_failed, save_switches, update_routed};
+use super::switches::{apply_routing, keep_proxy_keys, restore_failed, routing_failed, save_switches, update_routed};
 use super::{note, note_error, notify, publish, App, Routing};
-use crate::clients::{self, Busy, Found, Places, Progress, Report};
+use crate::clients::{self, Busy, Found, Kind, Places, Progress, Report};
 use crate::i18n;
 use crate::problem::Problem;
 use crate::routing::Client;
@@ -21,14 +21,14 @@ const DETECT_EVERY: Duration = Duration::from_secs(60);
 /// Download progress goes to the window this often at most.
 const PROGRESS_EVERY: Duration = Duration::from_millis(200);
 
-/// Look for both clients (blocking: files and the registry, a few milliseconds).
-pub(super) fn found(places: Option<&Places>) -> [(Client, Found); 2] {
+/// Look for the clients (blocking: files and the registry, a few milliseconds).
+pub(super) fn found(places: Option<&Places>) -> [(Client, Found); 3] {
     Client::ALL.map(|client| {
         let found = match places {
             Some(places) => Found {
                 installations: clients::detect(client, places),
                 data: clients::data_paths(client, places).iter().map(|p| p.display().to_string()).collect(),
-                installable: clients::installable(client),
+                installs: clients::installs(client),
             },
             None => Found::default(),
         };
@@ -178,18 +178,17 @@ fn http(app: &AppHandle) -> Result<reqwest::Client, Problem> {
         .map_err(|e| Problem::new("clients.http").because(e))
 }
 
-/// Install the client (Claude Code's native CLI, the OpenCode desktop app), then switch its
+/// Install the client (`kind`: one of its `installs`; None: the usual one), then switch its
 /// routing on (the user installs it to use it through Tachyon; while the master switch pauses
 /// routing, only the switch is set).
-pub(crate) async fn install_client(app: &AppHandle, client: Client) -> Result<(), Problem> {
-    if !clients::installable(client) {
-        return Err(Problem::new("clients.not_installable").arg("client", client.label()));
-    }
+pub(crate) async fn install_client(app: &AppHandle, client: Client, kind: Option<Kind>) -> Result<(), Problem> {
+    let kind = clients::installs(client).into_iter().find(|can| kind.is_none_or(|kind| kind == *can));
+    let kind = kind.ok_or_else(|| Problem::new("clients.not_installable").arg("client", client.label()))?;
     begin(app, client, Busy::Downloading)?;
     let state = app.state::<App>();
     let report = WindowReport { app: app.clone(), client, last: Mutex::new(None) };
     let result = match http(app) {
-        Ok(http) => clients::install(client, &http, &state.paths.downloads, &report).await,
+        Ok(http) => clients::install(client, kind, &http, &state.paths.downloads, &report).await,
         Err(e) => Err(e),
     };
     match result {
@@ -204,13 +203,15 @@ pub(crate) async fn install_client(app: &AppHandle, client: Client) -> Result<()
             follow_install(app, &routing, client).await;
             drop(routing);
             update_routed(app);
-            // Started right away, now that it is routed (the user's choice, 2026-11-12): Claude
-            // Code in a new terminal window, OpenCode's own window. The notification says which.
+            // It finds the proxy it is given when it starts (Codex's `.env`).
+            keep_proxy_keys(app).await;
+            // Started right away, now that it is routed (the user's choice, 2026-11-12): a command
+            // line in a new terminal window, a desktop app's own window. The notification says which.
             // Not while its routing waits for sessions to end: it would be one more of them.
             let waiting = client == Client::ClaudeCode && state.status().waiting.is_some();
             let launched = match Places::for_user() {
                 _ if waiting => Err("its routing waits for the sessions that are running".to_string()),
-                Some(places) => clients::launch(client, &places),
+                Some(places) => clients::launch(client, kind, &places),
                 None => Err("no home folder".to_string()),
             };
             let started = match launched {
@@ -223,7 +224,9 @@ pub(crate) async fn install_client(app: &AppHandle, client: Client) -> Result<()
                     ""
                 }
             };
-            let body = i18n::t(&format!("notify.installed.{}{started}", client.id()), None, &[("version", &version)]);
+            // Codex: its two kinds start in different places.
+            let which = if client == Client::Codex && kind == Kind::Desktop { "codex_desktop" } else { client.id() };
+            let body = i18n::t(&format!("notify.installed.{which}{started}"), None, &[("version", &version)]);
             notify(app, "notify.installed.title", body);
             Ok(())
         }
@@ -240,7 +243,7 @@ pub(crate) async fn install_client(app: &AppHandle, client: Client) -> Result<()
     }
 }
 
-/// Uninstall what the app can (Claude Code's native install, the OpenCode desktop app); with
+/// Uninstall what the app can (native installs, desktop apps); with
 /// `delete_data`, the client's config and history too. The switch is kept: installed again, the
 /// client is routed again.
 pub(crate) async fn uninstall_client(app: &AppHandle, client: Client, delete_data: bool) -> Result<(), Problem> {

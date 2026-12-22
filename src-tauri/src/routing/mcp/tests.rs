@@ -2,7 +2,7 @@ use super::*;
 use crate::routing::test_support::{put, read_json, Scratch};
 
 fn registry(s: &Scratch) -> McpRegistry {
-    McpRegistry::new(s.dir.join(".claude.json"), s.claude(), s.dir.join("opencode"), kiro(s))
+    McpRegistry::new(s.dir.join(".claude.json"), s.claude(), s.codex(), s.dir.join("opencode"), kiro(s))
 }
 
 fn kiro(s: &Scratch) -> std::path::PathBuf {
@@ -113,8 +113,8 @@ fn each_of_the_three_by_its_own_name() {
     assert_eq!(read_json(&kiro(&s)), json!({}));
     assert_eq!(read_json(&s.dir.join(".claude.json"))["mcpServers"]["tachyon-to-api"]["type"], "http");
     assert!(!r.register(Client::Opencode, "http://127.0.0.1:8787", None).unwrap());
-    assert_eq!(McpClient::ALL.map(McpClient::id), ["claude_code", "opencode", "kiro"]);
-    assert_eq!(McpClient::ALL.map(McpClient::client), [Some(Client::ClaudeCode), Some(Client::Opencode), None]);
+    assert_eq!(McpClient::ALL.map(McpClient::id), ["claude_code", "codex", "opencode", "kiro"]);
+    assert_eq!(McpClient::ALL.map(McpClient::client), [Some(Client::ClaudeCode), Some(Client::Codex), Some(Client::Opencode), None]);
 }
 
 #[test]
@@ -140,4 +140,23 @@ fn a_broken_file_is_left_alone() {
     put(&s.dir.join(".claude.json"), "{ not json");
     assert!(registry(&s).register(Client::ClaudeCode, "http://127.0.0.1:8787", None).is_err());
     assert_eq!(std::fs::read_to_string(s.dir.join(".claude.json")).unwrap(), "{ not json");
+}
+
+#[test]
+fn codex_gets_the_server_with_its_tools_approved() {
+    let s = Scratch::new();
+    let theirs = "# mine\nmodel = \"x\"\n\n[mcp_servers.docs]\nurl = \"https://docs\"\n";
+    put(&s.codex(), theirs);
+    let r = registry(&s);
+    assert!(r.register(Client::Codex, "http://127.0.0.1:8787", Some("k")).unwrap());
+    let text = std::fs::read_to_string(s.codex()).unwrap();
+    assert!(text.starts_with(theirs), "{text}");
+    let servers = Format::Toml.loads(&text).unwrap()["mcp_servers"].clone();
+    assert_eq!(
+        servers["tachyon-to-api"],
+        json!({"url": "http://127.0.0.1:8787/mcp", "tool_timeout_sec": 150, "default_tools_approval_mode": "approve", "http_headers": {"Authorization": "Bearer k"}})
+    );
+    assert!(!r.register(Client::Codex, "http://127.0.0.1:8787", Some("k")).unwrap());
+    assert!(r.unregister(Client::Codex).unwrap());
+    assert_eq!(std::fs::read_to_string(s.codex()).unwrap(), theirs);
 }

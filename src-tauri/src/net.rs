@@ -169,7 +169,7 @@ const PROXIES: [&str; 3] = ["ALL_PROXY", "HTTPS_PROXY", "HTTP_PROXY"];
 /// The values of an environment variable a new terminal may have: the app's own (in either
 /// case) and, on Windows, what is saved for new processes (the app keeps the environment it
 /// started with). What a shell's profile sets on a Mac is not seen.
-fn environment(name: &str) -> Vec<String> {
+pub(crate) fn environment(name: &str) -> Vec<String> {
     let mut values: Vec<String> = own_environment(name).collect();
     #[cfg(windows)]
     values.extend(windows::saved(name).into_iter().filter(|value| !value.trim().is_empty()));

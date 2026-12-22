@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Center, Drawer, Group, Loader, SegmentedControl, Select, Stack, Text } from "@mantine/core";
-import { api, onRequest, type ClientId, type Problem, type RequestRecord, type Status } from "../../api";
+import { api, CLIENTS, onRequest, type ClientId, type Problem, type RequestRecord, type Status } from "../../api";
 import { Dot } from "../../components/HealthDot";
 import { Reveal } from "../../components/Reveal";
 import { dayOf, today } from "../../format";
@@ -172,7 +172,7 @@ export function RequestsPage({ kind, status, todayRequests }: Props) {
 
   const record = selected === null ? null : (days.flatMap((day) => (day === now ? todayRequests : (past[day] ?? []))).find((r) => r.id === selected) ?? null);
   const loadingFirst = first !== now && !(first in past) && !error;
-  const live = status.login.state === "logged_in" && (status.routed.claude_code || status.routed.opencode);
+  const live = status.login.state === "logged_in" && CLIENTS.some((client) => status.routed[client]);
   return (
     <Stack ref={root} gap="md" data-part={PART[kind]}>
       <Group ref={top} justify="space-between" align="center" gap="sm">
@@ -197,8 +197,7 @@ export function RequestsPage({ kind, status, todayRequests }: Props) {
             onChange={(value) => setFilter(value as Filter)}
             data={[
               { value: "all", label: t("requests.filter.all") },
-              { value: "claude_code", label: clientName("claude_code", t) },
-              { value: "opencode", label: clientName("opencode", t) },
+              ...CLIENTS.map((client) => ({ value: client, label: clientName(client, t) })),
             ]}
           />
         </Group>

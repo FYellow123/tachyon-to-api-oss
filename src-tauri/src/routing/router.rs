@@ -1,6 +1,7 @@
 //! Apply, restore and refresh the clients' config files. A state file remembers how to undo
 //! each change, so a run that was killed can still be undone.
 
+use std::borrow::Cow;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard};
@@ -9,37 +10,62 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 
 use super::claude::{claude_config_dir, claude_settings_in};
+use super::codex::{self, codex_home, Catalog, CodexLogin};
 use super::entry::{prepare, restore_logged, Entry};
-use super::files::write;
+use super::files::{get, read, write};
+use super::formats::Format;
 use super::opencode::{opencode_config_dir, opencode_config_in};
 use super::opencode_service::{env_of, service_config_in, Env, Given};
 use super::{sessions, Client, Force, Target};
+use crate::clients;
 use crate::problem::Problem;
 
 /// Routes the clients' config files in the given directories; one per app.
 pub struct Router {
     state_file: PathBuf,
     claude_dir: PathBuf,
+    codex_dir: PathBuf,
     opencode_dir: PathBuf,
     lock: Mutex<()>,
+    /// The last catalog file the installed Codexes were tried with, and which they were (see
+    /// write_codex_catalog).
+    tried: Mutex<Option<(String, Vec<PathBuf>)>>,
+    list_problem: Mutex<ListProblem>,
     /// OpenCode's service.json is kept up to date (see follow_opencode_service).
     following: AtomicBool,
+}
+
+/// Why Codex's model list is not up to date (None: it is), and whether that is still to be told.
+#[derive(Default)]
+struct ListProblem {
+    problem: Option<Problem>,
+    news: bool,
 }
 
 /// The files the router changes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum File {
     Config(Client),
+    /// Codex's `.env`.
+    CodexEnv,
     /// OpenCode's service.json (opencode_service.rs).
     OpencodeService,
 }
 
 impl File {
-    const ALL: [File; 3] = [File::Config(Client::ClaudeCode), File::Config(Client::Opencode), File::OpencodeService];
+    /// A client's are neighbours.
+    const ALL: [File; 5] = [
+        File::Config(Client::ClaudeCode),
+        File::Config(Client::Codex),
+        File::CodexEnv,
+        File::Config(Client::Opencode),
+        File::OpencodeService,
+    ];
 
     fn client(self) -> Client {
         match self {
             File::Config(client) => client,
+            File::CodexEnv => Client::Codex,
             File::OpencodeService => Client::Opencode,
         }
     }
@@ -50,6 +76,10 @@ struct State {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     claude: Option<Entry>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    codex: Option<Entry>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    codex_env: Option<Entry>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     opencode: Option<Entry>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     opencode_service: Option<Entry>,
@@ -59,39 +89,44 @@ impl State {
     fn slot(&mut self, file: File) -> &mut Option<Entry> {
         match file {
             File::Config(Client::ClaudeCode) => &mut self.claude,
+            File::Config(Client::Codex) => &mut self.codex,
+            File::CodexEnv => &mut self.codex_env,
             File::Config(Client::Opencode) => &mut self.opencode,
             File::OpencodeService => &mut self.opencode_service,
         }
     }
 
     fn is_empty(&self) -> bool {
-        self.claude.is_none() && self.opencode.is_none() && self.opencode_service.is_none()
+        [&self.claude, &self.codex, &self.codex_env, &self.opencode, &self.opencode_service].into_iter().all(Option::is_none)
     }
 }
 
 impl Router {
-    pub fn new(state_file: PathBuf, claude_dir: PathBuf, opencode_dir: PathBuf) -> Self {
-        Self { state_file, claude_dir, opencode_dir, lock: Mutex::new(()), following: AtomicBool::new(false) }
+    pub fn new(state_file: PathBuf, claude_dir: PathBuf, codex_dir: PathBuf, opencode_dir: PathBuf) -> Self {
+        Self { state_file, claude_dir, codex_dir, opencode_dir, lock: Mutex::new(()), tried: Mutex::new(None), list_problem: Mutex::default(), following: AtomicBool::new(false) }
     }
 
     /// The user's real config directories (None if the home directory is unknown).
     pub fn for_user(state_file: PathBuf) -> Option<Self> {
-        Some(Self::new(state_file, claude_config_dir()?, opencode_config_dir()?))
+        Some(Self::new(state_file, claude_config_dir()?, codex_home()?, opencode_config_dir()?))
     }
 
     /// The file routing `client` would change now.
     pub fn config_path(&self, client: Client) -> PathBuf {
         match client {
             Client::ClaudeCode => claude_settings_in(&self.claude_dir),
+            Client::Codex => codex::config_in(&self.codex_dir),
             Client::Opencode => opencode_config_in(&self.opencode_dir),
         }
     }
 
-    /// Route one client (the other is left as it is); returns the file changed.
+    /// Route one client (the others are left as they are); returns the file changed. Blocking:
+    /// Codex may be run to try its model list.
     ///
     /// A client already in the state file (e.g. left over from a run that was killed) is
     /// restored first, so the state always records the user's own values.
     pub fn apply(&self, client: Client, target: &Target) -> Result<PathBuf, Problem> {
+        let target = &self.with_catalog(target);
         let _guard = self.guard();
         let mut state = self.load_state()?;
         let file = File::Config(client);
@@ -103,7 +138,11 @@ impl Router {
             return Err(Problem::new("routing.restore_first").arg("path", entry.path.display()).within(e));
         }
         let path = self.config_path(client);
-        let entry = match prepare(client, &path, target, false) {
+        let prepared = match client {
+            Client::Codex => self.write_codex_catalog(target, None),
+            _ => Ok(()),
+        };
+        let entry = match prepared.and_then(|()| prepare(client, &path, target, false)) {
             Ok(entry) => entry,
             Err(e) => {
                 log::warn!("not routing {}: {e}", client.name());
@@ -117,6 +156,61 @@ impl Router {
         }
         log::info!("routing enabled for {}", client.name());
         Ok(path)
+    }
+
+    /// Where Codex's model list is, next to the state file; it stays when the state file goes.
+    pub fn codex_catalog(&self) -> PathBuf {
+        self.state_file.with_file_name("codex-models.json")
+    }
+
+    fn with_catalog(&self, target: &Target) -> Target {
+        let mut target = target.clone();
+        target.codex.catalog = self.codex_catalog();
+        target
+    }
+
+    /// Codex's model list for `target`, where it reads one from a file (codex.rs, Catalog):
+    /// written only once every installed Codex could read it. One that cannot does not start at
+    /// all: an old one that does not know the effort "max" gets the list without it, and any
+    /// other is not routed. `entry`: Codex is routed already.
+    fn write_codex_catalog(&self, target: &Target, entry: Option<&Entry>) -> Result<(), Problem> {
+        let path = self.config_path(Client::Codex);
+        let data = match read(&path).map_err(|e| Problem::new("file.read").arg("path", path.display()).because(e))? {
+            Some(text) => Format::Toml.loads(&text).map_err(|e| Problem::new("file.parse").arg("path", path.display()).within(e))?,
+            None => Default::default(),
+        };
+        let own = |key: &str| entry.map_or_else(|| get(&data, key), |entry| entry.own(&data, key));
+        let theirs = match codex::catalog_kind(target, &own) {
+            Catalog::None => return Ok(()),
+            Catalog::Ours => Vec::new(),
+            Catalog::WithTheirs => codex::their_models(target, &own)?,
+        };
+        let content = codex::catalog(target, theirs);
+        let file = &target.codex.catalog;
+        let mut tried = self.tried.lock().unwrap_or_else(|e| e.into_inner());
+        let known = tried.as_ref().is_some_and(|(asked, engines)| *asked == content && *engines == target.codex.engines);
+        if known && file.exists() {
+            return Ok(());
+        }
+        let trial = file.with_file_name("codex-models.trial.json");
+        let mut written = content.clone();
+        let failed = |e| Problem::new("file.write").arg("path", file.display()).because(e);
+        let mut refused = None;
+        for attempt in [content.clone(), codex::without_max(&content)] {
+            write(&trial, &attempt).map_err(failed)?;
+            refused = target.codex.engines.iter().find_map(|engine| clients::codex_refuses(engine, &trial).map(|why| (engine, why)));
+            written = attempt;
+            if refused.is_none() {
+                break;
+            }
+        }
+        let _ = std::fs::remove_file(&trial);
+        if let Some((engine, why)) = refused {
+            return Err(Problem::new("codex.refuses_models").arg("path", engine.display()).because(why));
+        }
+        write(file, &written).map_err(failed)?;
+        *tried = Some((content, target.codex.engines.clone()));
+        Ok(())
     }
 
     /// Claude Code is not routed but has the app's MCP server: its requests to this PC are kept
@@ -164,6 +258,20 @@ impl Router {
         self.note_given(state.opencode_service.as_ref().map(env_of).unwrap_or_default());
         self.following.store(true, Ordering::SeqCst);
         Ok(changed)
+    }
+
+    /// Codex is routed, or has the app's MCP server: its `.env` names the proxy the system finds,
+    /// by the rules of OpenCode's service.json, until restore. Codex reads it when it starts.
+    /// True when it changed.
+    pub fn follow_codex_env(&self, target: &Target) -> Result<bool, Problem> {
+        let _guard = self.guard();
+        let mut state = self.load_state()?;
+        self.follow(&mut state, File::CodexEnv, codex::env_in(&self.codex_dir), target)
+    }
+
+    /// Undo follow_codex_env.
+    pub fn restore_codex_env(&self) -> Vec<(Client, Problem)> {
+        self.restore_files(&[File::CodexEnv])
     }
 
     /// Undo follow_opencode_service. A service that runs keeps what it has.
@@ -250,7 +358,7 @@ impl Router {
             Err(e) => {
                 log::error!("{e}");
                 let mut clients: Vec<Client> = files.iter().map(|file| file.client()).collect();
-                clients.dedup(); // OpenCode's two are neighbours
+                clients.dedup(); // a client's files are neighbours
                 return clients.into_iter().map(|c| (c, e.clone())).collect();
             }
         };
@@ -274,13 +382,15 @@ impl Router {
         failed
     }
 
-    /// Follow a new model list (OpenCode models and default, Claude Code picker rows), address,
-    /// key, default model or default effort; returns the clients whose config file changed.
+    /// Follow a new model list (OpenCode models and default, Claude Code picker rows, Codex's
+    /// model list), address, key, default model or default effort; returns the clients whose
+    /// config file changed.
     ///
-    /// Claude Code's `model` and `effortLevel` follow the defaults only while they still hold
+    /// Claude Code's `model` and `effortLevel`, and Codex's two, follow the defaults only while they still hold
     /// what we wrote (/model and /effort save a session's pick there), unless `force` says the
     /// user just chose a new default in the app.
     pub fn refresh(&self, target: &Target, force: Force) -> Vec<Client> {
+        let target = &self.with_catalog(target);
         let _guard = self.guard();
         let mut state = match self.load_state() {
             Ok(state) => state,
@@ -293,8 +403,24 @@ impl Router {
         for client in Client::ALL {
             let file = File::Config(client);
             let Some(entry) = state.slot(file).as_mut() else { continue };
+            let unsure = match client {
+                Client::ClaudeCode => target.claude.unsure,
+                Client::Codex => target.codex.login == CodexLogin::Unsure,
+                Client::Opencode => false,
+            };
+            let mut target = if unsure { Cow::Owned(entry.as_routed(client, target)) } else { Cow::Borrowed(target) };
+            // Its own models are not asked for either when its login is not known.
+            if client == Client::Codex && !(unsure && entry.mixed) {
+                let failed = self.write_codex_catalog(&target, Some(entry)).err();
+                if let Some(e) = &failed {
+                    // The rest (the address above all) is followed as Codex is routed now.
+                    log::warn!("codex keeps the models it has: {e}");
+                    target = Cow::Owned(entry.as_routed(client, &target));
+                }
+                self.note_list_problem(failed);
+            }
             let before = entry.clone();
-            if !entry.refresh(client, target, force) {
+            if !entry.refresh(client, &target, force) {
                 continue;
             }
             match self.commit(&mut state, file, Some(before)) {
@@ -305,11 +431,34 @@ impl Router {
         changed
     }
 
+    /// Whether Codex's model list could be brought up to date. The same reason again is no news
+    /// (its words may differ: they name a temporary folder).
+    fn note_list_problem(&self, problem: Option<Problem>) {
+        let mut known = self.list_problem.lock().unwrap_or_else(|e| e.into_inner());
+        let what = |problem: &Problem| (problem.key.clone(), problem.args.clone());
+        if known.problem.as_ref().map(what) != problem.as_ref().map(what) {
+            *known = ListProblem { news: problem.is_some(), problem };
+        }
+    }
+
+    /// Why Codex's model list could not be brought up to date by a refresh, once for each reason.
+    pub fn new_list_problem(&self) -> Option<Problem> {
+        let mut known = self.list_problem.lock().unwrap_or_else(|e| e.into_inner());
+        std::mem::take(&mut known.news).then(|| known.problem.clone()).flatten()
+    }
+
     /// The clients routed now (per the state file).
     pub fn routed(&self) -> Vec<Client> {
         let _guard = self.guard();
         let mut state = self.load_state().unwrap_or_default();
         Client::ALL.into_iter().filter(|c| state.slot(File::Config(*c)).as_ref().is_some_and(|entry| !entry.local)).collect()
+    }
+
+    /// The client is routed and keeps its own models, with its own login (see
+    /// claude::keeps_its_models, codex::keeps_its_models).
+    pub fn keeps_its_models(&self, client: Client) -> bool {
+        let _guard = self.guard();
+        self.load_state().is_ok_and(|mut state| state.slot(File::Config(client)).as_ref().is_some_and(|entry| entry.mixed && !entry.local))
     }
 
     /// Claude Code's running sessions that routing it now would move over to the proxy (see

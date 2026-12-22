@@ -1,17 +1,21 @@
-//! Anthropic-compatible /v1/messages endpoint backed by the Tachyon web chat.
+//! Anthropic-compatible /v1/messages endpoint backed by the Tachyon web chat, and the Responses
+//! API for Codex on top of the same steps (responses.rs).
 //!
 //! A request: plan.rs (model, effort, prompt, attachments) -> upstream.rs (a Tachyon chat, with
 //! retries) -> translate.rs (Tachyon events -> Anthropic events; bridge.rs answers the calls the
 //! bridge handles itself, blocks.rs builds the content blocks) -> sse.rs (streamed, or collected
 //! into one message). /mcp (mcp.rs) is the MCP server for the company search (knowledge.rs).
+//! onward.rs: the requests of a Claude Code or a Codex with its own login that are not Tachyon's.
 
 mod blocks;
 mod bridge;
 #[cfg(debug_assertions)]
 mod debug;
 mod mcp;
+mod onward;
 mod plan;
 mod port;
+mod responses;
 mod routes;
 mod sessions;
 mod sse;
@@ -82,6 +86,9 @@ pub struct Proxy {
     pub originals: Originals,
     /// The Tachyon chats kept for the conversations in progress (sessions.rs).
     pub sessions: Arc<Sessions>,
+    /// Where the requests for the clients' own models go on to (onward.rs); made when the
+    /// first one comes.
+    onward: OnceLock<onward::Onward>,
 }
 
 /// An MCP tool call starting or stopping to talk to one of the company's systems: the window's
@@ -124,7 +131,12 @@ impl Proxy {
             sharepoint: SharePoint::default(),
             originals: Originals::new(originals_dir),
             sessions: Sessions::new(sessions_file),
+            onward: OnceLock::new(),
         })
+    }
+
+    fn onward(&self) -> &onward::Onward {
+        self.onward.get_or_init(onward::Onward::real)
     }
 
     pub fn tachyon(&self) -> TachyonClient {

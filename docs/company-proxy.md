@@ -6,7 +6,7 @@ What to know when this computer reaches the internet through the company proxy.
 
 ## How the app finds the proxy
 
-- **The app finds the company proxy by itself.** It uses the proxy in the `HTTPS_PROXY` / `HTTP_PROXY` environment variables if they are set, and otherwise the system's proxy settings. That includes a proxy the system finds by itself: on Windows with **Automatically detect settings** or a setup script, on macOS with **Auto proxy discovery** or **Automatic proxy configuration**. Claude Code and OpenCode do not do this by themselves; see [Claude Code](#claude-code) and [OpenCode](#opencode) for what the app sets for them.
+- **The app finds the company proxy by itself.** It uses the proxy in the `HTTPS_PROXY` / `HTTP_PROXY` environment variables if they are set, and otherwise the system's proxy settings. That includes a proxy the system finds by itself: on Windows with **Automatically detect settings** or a setup script, on macOS with **Auto proxy discovery** or **Automatic proxy configuration**. Claude Code and OpenCode do not do this by themselves; and Codex does so only in part; see [Claude Code](#claude-code), [Codex](#codex) and [OpenCode](#opencode) for what the app sets for them.
 - **The company proxy sometimes answers 407.** Every request the app sends is retried for about a minute while the proxy answers 407; if it keeps failing, the client gets a 502.
 
 ## Claude Code
@@ -17,6 +17,13 @@ Claude Code and OpenCode look for a proxy only in the `HTTPS_PROXY` / `HTTP_PROX
 - The value in `settings.json` replaces a `NO_PROXY` that you set only inside one terminal. Entries that should apply in Claude Code belong in the computer's environment variables or in `settings.json`; the app keeps those.
 - **Claude Code is told the proxy the system finds.** If no proxy variable is set, neither in `settings.json` nor in the computer's environment variables (on macOS: the environment the app was started with; a variable set only in a shell profile such as `~/.zshrc` is not seen, and the value in `settings.json` replaces it), the app also writes `HTTPS_PROXY` and `HTTP_PROXY` with the proxy from the system's settings. Claude Code's `WebFetch`, its own updates and commands such as `git` or `curl` in its shell then reach the internet. A proxy you set yourself in `settings.json` is left alone.
 - The app looks again every 10 minutes, so after moving to another network, new sessions get that network's proxy (or none). Sessions that are already open keep the proxy they started with: start a new session after changing networks.
+
+## Codex
+
+- Chats, and the requests for Codex's own models, go through this app and need no proxy; Codex always reaches this computer directly.
+- **Codex is told the proxy the system finds**, for what it sends by itself (its login, plugins) and for commands such as `git` or `curl` in its shell. While Codex is routed or has the app's [MCP server](knowledge-search.md#the-mcp-switch), the app writes `HTTPS_PROXY` and `HTTP_PROXY` into `~/.codex/.env`. It looks again every 10 minutes, and takes them out when the network needs no proxy, when both switches are off and when the app quits. Your other lines in the file stay as they are.
+- **Codex reads that file only when it starts**: after changing networks, restart a Codex that is open.
+- **A proxy of your own is left alone**: one in `.env`, or one in the computer's environment variables.
 
 ## OpenCode
 

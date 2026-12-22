@@ -137,11 +137,13 @@ impl Record {
 }
 
 /// Which client sent a request, from its User-Agent ("claude-cli/2.1 (external, cli)",
-/// "opencode/1.2 ai-sdk/anthropic ...").
+/// "codex_cli_rs/0.179.0 ...", "opencode/1.2 ai-sdk/anthropic ...").
 pub fn client_of(user_agent: &str) -> &'static str {
     let ua = user_agent.to_ascii_lowercase();
     if ua.contains("claude-cli") || ua.contains("claude-code") {
         "claude_code"
+    } else if ua.contains("codex") {
+        "codex" // "codex_cli_rs/0.179.0 …", "codex_vscode/…", "Codex Desktop/…"
     } else if ua.contains("opencode") {
         "opencode"
     } else {

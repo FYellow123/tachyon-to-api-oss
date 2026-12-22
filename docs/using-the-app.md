@@ -24,7 +24,7 @@ On Windows 11 the app puts its icon on the taskbar next to the clock the first t
   | Green | <img src="images/en/tray-icon-green.png" width="40" alt="Green dot"> | Running |
 
 - Only one copy runs per user: starting the app again brings up the window of the running one.
-- When you quit, the app first restores the Claude Code and OpenCode configs and stops taking new requests, then waits for the requests in progress to finish. While it waits, **Quit now** on the status page ends them at once.
+- When you quit, the app first restores the Claude Code, Codex and OpenCode configs and stops taking new requests, then waits for the requests in progress to finish. While it waits, **Quit now** on the status page ends them at once.
 
 ## Logging in
 
@@ -37,9 +37,9 @@ On Windows 11 the app puts its icon on the taskbar next to the clock the first t
 
 The **Tachyon login** card in its different states:
 
-**Log out** (after a confirmation) deletes the chats the app created and clears the cookies and the SSO login in the app's browser profile. While you are logged out, the app does not log in by itself, not even after a restart: requests from Claude Code and OpenCode fail with a message asking you to log in to Tachyon in the app, and the routing switches stay as they are. **Log in** opens the login window right away and starts from entering the account, so you can also use it to switch accounts.
+**Log out** (after a confirmation) deletes the chats the app created and clears the cookies and the SSO login in the app's browser profile. While you are logged out, the app does not log in by itself, not even after a restart: requests from Claude Code, Codex and OpenCode fail with a message asking you to log in to Tachyon in the app, and the routing switches stay as they are. **Log in** opens the login window right away and starts from entering the account, so you can also use it to switch accounts.
 
-**Using the app without logging in**: close the login window. The app takes that as "not now" and stops asking: the card says **Not logged in**, the login window does not open again by itself, and requests from Claude Code and OpenCode fail with a message asking you to log in to Tachyon in the app. Everything that does not need Tachyon keeps working (the company knowledge search, installing the clients, the settings). Each time the app starts it tries once to log in silently and stays logged out if that would need your input. Click **Log in** on the card whenever you want to log in. A login window that closes by itself because nobody logged in in time does not count: the app asks again at the next request.
+**Using the app without logging in**: close the login window. The app takes that as "not now" and stops asking: the card says **Not logged in**, the login window does not open again by itself, and requests from Claude Code, Codex and OpenCode fail with a message asking you to log in to Tachyon in the app. Everything that does not need Tachyon keeps working (the company knowledge search, installing the clients, the settings). Each time the app starts it tries once to log in silently and stays logged out if that would need your input. Click **Log in** on the card whenever you want to log in. A login window that closes by itself because nobody logged in in time does not count: the app asks again at the next request.
 
 ## The main window
 
@@ -58,7 +58,7 @@ The top of the window shows the app's state (the same as the tray dot), and **Re
 - Banners at the top when something needs attention: the proxy is not running, another Tachyon proxy holds the port, the credits are used up, or a new version has been downloaded.
 
 - **Tachyon login**: the login state, with **Log in again** and **Log out** (see [Logging in](#logging-in) above).
-- **Routing**: the master switch and the two routing switches, with a route map: a dot runs along it for every request. Clicking Claude Code or OpenCode in the map works like its switch, or installs it if it is missing (see [Installing and uninstalling](clients.md#installing-and-uninstalling-claude-code-and-opencode)).
+- **Routing**: the master switch and the three routing switches, with a route map: a dot runs along it for every request. Clicking Claude Code, Codex or OpenCode in the map works like its switch, or installs it if it is missing (see [Installing and uninstalling](clients.md#installing-and-uninstalling-claude-code-codex-and-opencode)).
 
 - **Default model**: the default model and default effort.
 
@@ -93,5 +93,5 @@ The app shows a system notification when:
 - another Tachyon proxy holds the port, or the proxy cannot listen;
 - Tachyon refused a request because the credits are used up or a usage limit was reached;
 - a client config could not be restored;
-- Claude Code or OpenCode has been installed from the app, or its installation failed;
+- Claude Code, Codex or OpenCode has been installed from the app, or its installation failed;
 - a company-knowledge token or the SharePoint login stopped working while the MCP switch is on (see [Company knowledge search](knowledge-search.md#when-a-token-stops-working)).

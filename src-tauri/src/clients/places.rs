@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::routing::{claude_config_dir, claude_json, env_dir, xdg_config_home};
+use crate::routing::{claude_config_dir, claude_json, codex_home, env_dir, xdg_config_home};
 
 /// Where to look; tests use a scratch folder.
 #[derive(Debug, Clone)]
@@ -20,6 +20,8 @@ pub struct Places {
     /// (routing/claude.rs).
     pub claude_dir: PathBuf,
     pub claude_json: PathBuf,
+    /// Codex's folder (routing/codex.rs).
+    pub codex_dir: PathBuf,
     /// $XDG_CONFIG_HOME, $XDG_DATA_HOME, $XDG_STATE_HOME, $XDG_CACHE_HOME or their defaults
     /// under ~ (OpenCode uses them on Windows and macOS too).
     pub xdg_config: PathBuf,
@@ -57,6 +59,7 @@ impl Places {
             applications,
             claude_dir: claude_config_dir()?,
             claude_json: claude_json()?,
+            codex_dir: codex_home()?,
             xdg_config: xdg_config_home()?,
             xdg_data: env_dir("XDG_DATA_HOME").unwrap_or_else(|| home.join(".local").join("share")),
             xdg_state: env_dir("XDG_STATE_HOME").unwrap_or_else(|| home.join(".local").join("state")),
@@ -76,6 +79,7 @@ impl Places {
             applications: vec![root.join("Applications")],
             claude_dir: home.join(".claude"),
             claude_json: home.join(".claude.json"),
+            codex_dir: home.join(".codex"),
             xdg_config: home.join(".config"),
             xdg_data: home.join(".local").join("share"),
             xdg_state: home.join(".local").join("state"),
@@ -87,6 +91,20 @@ impl Places {
     /// Claude Code's native launcher (~/.local/bin/claude).
     pub(super) fn claude_launcher(&self) -> PathBuf {
         self.home.join(".local").join("bin").join(format!("claude{}", std::env::consts::EXE_SUFFIX))
+    }
+
+    /// Where Codex's own installer puts its releases.
+    pub(super) fn codex_standalone(&self) -> PathBuf {
+        self.codex_dir.join("packages").join("standalone")
+    }
+
+    /// The command of such an install: in a folder of its own on Windows, else in ~/.local/bin.
+    pub(super) fn codex_command(&self) -> PathBuf {
+        let folder = match &self.local_app_data {
+            Some(local) if cfg!(windows) => local.join("Programs").join("OpenAI").join("Codex").join("bin"),
+            _ => self.home.join(".local").join("bin"),
+        };
+        folder.join(super::codex::exe())
     }
 
     /// Claude Code's native versions (~/.local/share/claude: always under ~, not $XDG_DATA_HOME).

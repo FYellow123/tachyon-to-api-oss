@@ -1,21 +1,22 @@
 //! Claude Code's settings.json: its /model list (modelPicker), and the default model and
 //! effort, which follow the app's defaults while they still hold what we wrote.
 
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use serde_json::{json, Map, Value};
 
-use super::files::{absent, get, set};
-use super::entry::{Entry, Followed};
-use super::{env_dir, Target};
+use super::files::{absent, get};
+use super::login::{CREDENTIALS, GATEWAY};
+use super::{env_dir, Target, MODEL_PREFIX, ROUTE_HEADER};
 use crate::catalog::{context_window, display_name, resolve_default};
 use crate::i18n;
 use crate::json::truthy;
 
 /// Claude Code /model rows are 'tachyon/<id>'; the proxy strips the prefix and passes the id
 /// through, so a row always gets exactly that model (the claude-* family aliases do not apply).
-pub(super) const PICKER_PREFIX: &str = "tachyon/";
+pub(super) const PICKER_PREFIX: &str = MODEL_PREFIX;
+/// What a Claude model's Tachyon id starts with, and its name in Claude Code.
+const CLAUDE_FAMILY: &str = "CLAUDE_";
 /// Claude Code recognizes 'tachyon/claude-opus-5-5' as Opus 5.5 by itself (a 1M window). Other
 /// models borrow Opus 4.6's client-side handling: /effort and thinking work.
 const PICKER_BEHAVES_AS: &str = "claude-opus-4-6";
@@ -55,6 +56,21 @@ pub(super) const PROXY_KEYS: [&str; 2] = ["env.HTTPS_PROXY", "env.HTTP_PROXY"];
 /// The user's own proxy in settings.json: under any of these, ours is not written.
 const THEIR_PROXY: [&str; 6] = ["HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"];
 
+/// Claude Code has a login or key of its own (and no gateway of its own): it keeps it, with its
+/// own models, and routing only adds Tachyon's models to /model. The proxy passes the requests
+/// for the models that are not Tachyon's on to Anthropic as they are (server/onward.rs). Without
+/// one, every request is Tachyon's, as the app's key in ANTHROPIC_AUTH_TOKEN makes it.
+///
+/// `own` is the user's value of a key. With another gateway of the user's the requests for
+/// Claude Code's own models would have to go there, which the proxy does not do: routed whole.
+pub(super) fn keeps_its_models(target: &Target, own: &dyn Fn(&str) -> Value) -> bool {
+    // The app's own key, left there by a routing that could not be undone, is no login.
+    let has = |key: &str| own(key).as_str().is_some_and(|value| !value.trim().is_empty() && value != target.key);
+    let gateway = target.claude.gateway || has(&format!("env.{GATEWAY}"));
+    let login = target.claude.login || has("apiKeyHelper") || CREDENTIALS.iter().any(|name| has(&format!("env.{name}")));
+    login && !gateway
+}
+
 /// The keys routing sets in settings.json, besides the default model and effort (see
 /// claude_model and claude_effort). `local`: only what keeps this PC out of a proxy, see
 /// Router::apply_local. `own` is the user's value of a key (before we set it), `data` the file
@@ -64,22 +80,77 @@ pub(super) fn keys(target: &Target, local: bool, own: &dyn Fn(&str) -> Value, da
     if local {
         return keys;
     }
-    keys.extend([
-        ("env.ANTHROPIC_BASE_URL".into(), json!(target.url)),
-        ("env.ANTHROPIC_AUTH_TOKEN".into(), json!(target.key)),
-        ("env.ANTHROPIC_API_KEY".into(), absent()), // would compete with the auth token
-        ("modelPicker".into(), claude_model_picker(&target.models, &target.info, target.language)),
-    ]);
+    let mixed = keeps_its_models(target, own);
+    keys.push(("env.ANTHROPIC_BASE_URL".into(), json!(target.url)));
+    if mixed {
+        // Claude Code's own credential stays in Authorization / x-api-key: the app's key goes
+        // in a header of its own.
+        keys.push((CUSTOM_HEADERS.into(), json!(with_route_header(&own(CUSTOM_HEADERS), &target.key))));
+    } else {
+        keys.extend([
+            ("env.ANTHROPIC_AUTH_TOKEN".into(), json!(target.key)),
+            ("env.ANTHROPIC_API_KEY".into(), absent()), // would compete with the auth token
+        ]);
+    }
+    let theirs = Some(own("modelPicker")).filter(Value::is_object).filter(|picker| *picker != absent()).unwrap_or_else(|| json!({}));
+    keys.push(("modelPicker".into(), claude_model_picker(target, mixed.then_some(&theirs))));
     keys.extend(proxy_keys(target, own));
     // Compact before Tachyon's capacity: Claude Code takes min(model window, this). Keyed by
-    // the row id without its tag; for Claude rows Claude Code also applies it to the same model
-    // under its own names (the Default row's opus, the background haiku).
+    // the row id without its tag. A Claude row named as Claude Code names the model
+    // ("tachyon/claude-opus-5-5") passes it on to that model under its own names (the Default
+    // row's opus, the background haiku), which are Tachyon's too then; a row that keeps its
+    // name out of the id (picker_key) keeps the window to itself.
     for m in &target.models {
         let (low, high) = COMPACT_WINDOW_RANGE;
         let window = context_window(m).clamp(low, high);
-        keys.push((format!("modelSettings.{}.autoCompactWindow", picker_key(m)), json!(window)));
+        keys.push((format!("modelSettings.{}.autoCompactWindow", picker_key(m, mixed)), json!(window)));
     }
     keys
+}
+
+/// Claude Code's extra request headers: "Name: Value" lines.
+const CUSTOM_HEADERS: &str = "env.ANTHROPIC_CUSTOM_HEADERS";
+
+/// The lines that are not the proxy's.
+fn their_headers(text: &str) -> Vec<&str> {
+    let ours = |line: &&str| line.split(':').next().is_some_and(|name| name.trim().eq_ignore_ascii_case(ROUTE_HEADER));
+    text.lines().filter(|line| !line.trim().is_empty() && !ours(line)).collect()
+}
+
+/// A row of /model that names a model of ours.
+fn our_row(row: &Value) -> bool {
+    row["model"].as_str().is_some_and(|id| id.to_lowercase().starts_with(PICKER_PREFIX))
+}
+
+/// The keys that hold the user's part and ours while Claude Code keeps its own models.
+pub(super) const SHARED_KEYS: [&str; 2] = [CUSTOM_HEADERS, "modelPicker"];
+
+/// The user's part of one of SHARED_KEYS, whose value is `now` (absent(): nothing of theirs).
+pub(super) fn their_part(key: &str, now: &Value) -> Value {
+    if *now == absent() {
+        return absent();
+    }
+    if key == CUSTOM_HEADERS {
+        let Some(text) = now.as_str() else { return now.clone() };
+        let lines = their_headers(text);
+        return if lines.is_empty() { absent() } else { json!(lines.join("\n")) };
+    }
+    let Some(mut picker) = now.as_object().cloned() else { return now.clone() };
+    if let Some(rows) = picker.get_mut("options").and_then(Value::as_array_mut) {
+        rows.retain(|row| !our_row(row));
+        if rows.is_empty() {
+            picker.shift_remove("options");
+        }
+    }
+    if picker.is_empty() { absent() } else { Value::Object(picker) }
+}
+
+/// The user's ANTHROPIC_CUSTOM_HEADERS with the proxy's header (ROUTE_HEADER) as the last line.
+fn with_route_header(theirs: &Value, key: &str) -> String {
+    let mut lines = their_headers(theirs.as_str().unwrap_or_default());
+    let line = format!("{ROUTE_HEADER}: {key}");
+    lines.push(&line);
+    lines.join("\n")
 }
 
 /// NO_PROXY with this PC in it. Claude Code leaves no address out of a proxy by itself: in a
@@ -137,21 +208,6 @@ pub(super) fn claude_effort(effort: &str) -> &'static str {
     }
 }
 
-/// See Router::refresh.
-pub(super) fn follow_default_effort(data: &mut Map<String, Value>, entry: &mut Entry, target: &Target, force: bool) {
-    let ours = claude_effort(&target.default_effort);
-    match &mut entry.effort {
-        Some(effort) => {
-            if !force && get(data, EFFORT_KEY) != json!(effort.ours) {
-                return;
-            }
-            effort.ours = ours.into();
-        }
-        None => entry.effort = Some(Followed { ours: ours.into(), before: get(data, EFFORT_KEY) }),
-    }
-    set(data, EFFORT_KEY, &json!(ours));
-}
-
 /// What Claude Code's own default model (an Opus) maps to.
 const CLAUDE_CODES_OWN_DEFAULT: &str = "latest:CLAUDE_OPUS";
 
@@ -161,59 +217,62 @@ pub(super) fn claude_model(target: &Target) -> Option<String> {
     if target.default_model == CLAUDE_CODES_OWN_DEFAULT {
         return None;
     }
-    Some(picker_model_id(&resolve_default(&target.default_model, &target.models)))
+    Some(picker_model_id(&resolve_default(&target.default_model, &target.models), false))
 }
 
-/// See Router::refresh.
-pub(super) fn follow_default_model(data: &mut Map<String, Value>, entry: &mut Entry, target: &Target, force: bool) {
-    let ours = entry.model.as_ref().is_some_and(|model| get(data, "model") == json!(model));
-    if !force && !ours {
-        return;
-    }
-    entry.model = claude_model(target);
-    let value = match &entry.model {
-        Some(model) => json!(model),
-        None => entry.picked.get("model").cloned().unwrap_or_else(absent), // Claude Code's own
-    };
-    set(data, "model", &value);
+/// A model's name as Claude Code writes it: "CLAUDE_OPUS_5_5" -> "claude-opus-5-5".
+pub(super) fn claude_name(model: &str) -> String {
+    model.to_lowercase().replace('_', "-")
 }
 
-/// "CLAUDE_OPUS_5_5" -> "tachyon/claude-opus-5-5" (also the row's modelSettings key).
-fn picker_key(model: &str) -> String {
-    format!("{PICKER_PREFIX}{}", model.to_lowercase().replace('_', "-"))
+/// "CLAUDE_OPUS_5_5" -> "tachyon/claude-opus-5-5" (also the row's modelSettings key). `mixed`
+/// (keeps_its_models): "tachyon/opus-5-5", which Claude Code does not take for its own Opus 5.5,
+/// so the row's settings stay the row's (catalog::resolve_model knows both).
+fn picker_key(model: &str, mixed: bool) -> String {
+    let name = if mixed { model.strip_prefix(CLAUDE_FAMILY).unwrap_or(model) } else { model };
+    format!("{PICKER_PREFIX}{}", claude_name(name))
 }
 
 /// The /model row id: "tachyon/claude-opus-5-5", "tachyon/gpt-6-luna[1m]".
-fn picker_model_id(model: &str) -> String {
-    let key = picker_key(model);
+fn picker_model_id(model: &str, mixed: bool) -> String {
+    let key = picker_key(model, mixed);
     if borrows_handling(model) { key + LONG_CONTEXT } else { key }
 }
 
 /// Models Claude Code does not know, which borrow PICKER_BEHAVES_AS.
 fn borrows_handling(model: &str) -> bool {
-    !model.starts_with("CLAUDE_")
+    !model.starts_with(CLAUDE_FAMILY)
 }
 
-/// Claude Code `modelPicker`: /model lists exactly the Tachyon chat models.
-fn claude_model_picker(models: &[String], info: &HashMap<String, Value>, language: &str) -> Value {
-    let options: Vec<Value> = models
-        .iter()
-        .map(|m| {
-            let mut row = json!({
-                "model": picker_model_id(m),
-                "label": display_name(m),
-                "description": describe(info.get(m), language),
-            });
-            if borrows_handling(m) {
-                row["behavesAs"] = json!(PICKER_BEHAVES_AS);
-            }
-            row
-        })
-        .collect();
-    json!({"replaceBuiltInOptions": true, "options": options})
+/// Claude Code `modelPicker`: /model lists exactly the Tachyon chat models; or, where Claude Code
+/// keeps its own models (`theirs`: the user's own modelPicker), its own list with them added.
+fn claude_model_picker(target: &Target, theirs: Option<&Value>) -> Value {
+    let mixed = theirs.is_some();
+    let rows = target.models.iter().map(|m| {
+        let mut row = json!({
+            "model": picker_model_id(m, mixed),
+            "label": display_name(m),
+            "description": describe(target.info.get(m), target.language),
+        });
+        if borrows_handling(m) {
+            row["behavesAs"] = json!(PICKER_BEHAVES_AS);
+        } else if mixed {
+            // The id no longer says which Claude it is.
+            row["behavesAs"] = json!(claude_name(m));
+        }
+        row
+    });
+    let Some(theirs) = theirs else {
+        return json!({"replaceBuiltInOptions": true, "options": rows.collect::<Vec<_>>()});
+    };
+    // Their rows first; one that names a model of ours (left by an earlier routing) is ours.
+    let kept = theirs["options"].as_array().into_iter().flatten().filter(|row| !our_row(row)).cloned();
+    let mut picker = theirs.as_object().cloned().unwrap_or_default();
+    picker.insert("options".into(), kept.chain(rows).collect());
+    Value::Object(picker)
 }
 
-fn describe(record: Option<&Value>, language: &str) -> String {
+pub(super) fn describe(record: Option<&Value>, language: &str) -> String {
     let empty = json!({});
     let record = record.unwrap_or(&empty);
     let mut parts = vec!["Tachyon".to_string()];

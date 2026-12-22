@@ -23,20 +23,21 @@ pub struct Knowledge {
     pub smb: Smb,
 }
 
-/// A switch for each of Claude Code, OpenCode and Kiro: the search is registered in it while the MCP
+/// A switch for each of Claude Code, Codex, OpenCode and Kiro: the search is registered in it while the MCP
 /// switch is on too (a click on its box in the MCP page's diagram; kept while the MCP switch is
 /// off, like the routing switches under the master switch).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct McpClients {
     pub claude_code: bool,
+    pub codex: bool,
     pub opencode: bool,
     pub kiro: bool,
 }
 
 impl Default for McpClients {
     fn default() -> Self {
-        Self { claude_code: true, opencode: true, kiro: true }
+        Self { claude_code: true, codex: true, opencode: true, kiro: true }
     }
 }
 
@@ -44,6 +45,7 @@ impl McpClients {
     pub fn get(self, client: McpClient) -> bool {
         match client {
             McpClient::ClaudeCode => self.claude_code,
+            McpClient::Codex => self.codex,
             McpClient::Opencode => self.opencode,
             McpClient::Kiro => self.kiro,
         }
@@ -52,6 +54,7 @@ impl McpClients {
     pub fn set(&mut self, client: McpClient, on: bool) {
         match client {
             McpClient::ClaudeCode => self.claude_code = on,
+            McpClient::Codex => self.codex = on,
             McpClient::Opencode => self.opencode = on,
             McpClient::Kiro => self.kiro = on,
         }

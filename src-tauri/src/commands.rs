@@ -140,15 +140,16 @@ pub async fn set_trace(app: AppHandle, enabled: bool) -> Result<Status, Problem>
     Ok(current(&app))
 }
 
-/// Install Claude Code (native CLI) or the OpenCode desktop app; returns once installed. The
+/// Install a client, as one of the kinds the app can install of it (Found::installs; None: the
+/// usual one); returns once installed. The
 /// download's progress arrives as "client_progress" events, the rest as status events.
 #[tauri::command]
-pub async fn install_client(app: AppHandle, client: Client) -> Result<Status, Problem> {
-    crate::app::install_client(&app, client).await?;
+pub async fn install_client(app: AppHandle, client: Client, kind: Option<crate::clients::Kind>) -> Result<Status, Problem> {
+    crate::app::install_client(&app, client, kind).await?;
     Ok(current(&app))
 }
 
-/// Uninstall what the app installs (Claude Code's native install, the OpenCode desktop app);
+/// Uninstall what the app installs (native installs, desktop apps);
 /// `delete_data`: the client's config and history too.
 #[tauri::command]
 pub async fn uninstall_client(app: AppHandle, client: Client, delete_data: bool) -> Result<Status, Problem> {

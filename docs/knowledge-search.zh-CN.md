@@ -2,7 +2,7 @@
 
 [English](knowledge-search.md) | [日本語](knowledge-search.ja.md) | 中文 · [返回 README](../README.zh-CN.md)
 
-应用在代理端口上提供一个 MCP 服务器（`http://127.0.0.1:8787/mcp`）。有了它，Claude Code、OpenCode 和 Kiro 里的模型就能用你本人的权限搜索、阅读公司的系统：
+应用在代理端口上提供一个 MCP 服务器（`http://127.0.0.1:8787/mcp`）。有了它，Claude Code、Codex、OpenCode 和 Kiro 里的模型就能用你本人的权限搜索、阅读公司的系统：
 
 - **Confluence**：页面、博客文章、评论，以及附件里 Office 文件和 PDF 的文字；页面还带标签和子页面
 - **Jira**：工单的所有字段（包括自定义字段）、评论、变更历史，以及和工单关联的 Bitbucket 提交、分支和拉取请求
@@ -43,9 +43,10 @@
 
 ## MCP 开关
 
-卡片标题右侧的开关会把 MCP 服务器注册到已安装的 Claude Code、OpenCode 和 Kiro（IDE 或 CLI；之后才安装的也会注册）。三个工具还各有自己的开关，就是图里最上面的方框：点一下只把这个工具的搜索注册去掉，再点一下恢复。MCP 开关关着时方框变淡，各自的设置保留；没安装的工具是虚线框，不能点。注册**在退出应用后仍然保留**；关掉开关就删除注册。第一次连接成功后会自动打开。只对**新开的**会话生效。
+卡片标题右侧的开关会把 MCP 服务器注册到已安装的 Claude Code、Codex、OpenCode 和 Kiro（IDE 或 CLI；之后才安装的也会注册）。四个工具还各有自己的开关，就是图里最上面的方框：点一下只把这个工具的搜索注册去掉，再点一下恢复。MCP 开关关着时方框变淡，各自的设置保留；没安装的工具是虚线框，不能点。注册**在退出应用后仍然保留**；关掉开关就删除注册。第一次连接成功后会自动打开。只对**新开的**会话生效。
 
 - Claude Code：`~/.claude.json` 里的 `mcpServers.tachyon-to-api`（设了 `CLAUDE_CONFIG_DIR` 时在那个目录里），并在 `~/.claude/settings.json` 的 `permissions.allow` 里加入 `mcp__tachyon-to-api`（这些工具只读，所以调用时不会请求权限），旁边再加一条 `Read(…)` 规则，对应 `read` 保存原文件的那个文件夹（没有它，Claude Code 读项目之外的文件前会先询问）
+- Codex：`~/.codex/config.toml` 里的 `mcp_servers.tachyon-to-api`（工具免确认，超时放宽到 150 秒）
 - OpenCode：全局配置里的 `mcp.servers.tachyon-to-api`（超时放宽到 150 秒）
 - Kiro（IDE 和 CLI 共用这个文件）：`~/.kiro/settings/mcp.json` 里的 `mcpServers.tachyon-to-api`，带 `"autoApprove": ["*"]`（调用时不再询问）。在 Kiro 里关掉这个服务器或缩小自动允许的工具时，应用会保留你的设置
 
@@ -58,7 +59,7 @@
 | 工具 | 作用 |
 |---|---|
 | `search` | 一次搜索所有系统或其中几个：Confluence、Jira 和 Backlog 里的文字，Bitbucket 的代码，SharePoint 的文件、页面和列表条目，以及文件服务器上的文件夹名和文件名。Backlog 课题可以在搜索词里写 `project:`、`status:`、`assignee:` 来筛选 |
-| `read` | 读取一条结果的全文（页面、工单、Wiki、文档、附件、代码文件，SharePoint 或 OneDrive 上的文件、页面或列表条目，或文件服务器上的文件或文件夹），Word、Excel、PowerPoint 和 PDF 会转成文字，draw.io 图转成图形里的文字和连线，zip 文件转成里面的文件列表（里面的每个文件也能读）。没有文字可给的文件（图片、扫描版 PDF、其他格式）会原样交出：保存到你的电脑上，把路径告诉模型，由模型用自己的工具打开；图片还会直接交给 Claude Code 和 OpenCode。模型也可以对任何文件要原文件而不是文字，比如要对 Excel 做计算、要看 PDF 的版面时。也可以直接给链接，包括 Confluence 的短链接（`/x/…`）和 SharePoint 的共享链接。在 Bitbucket 里还能读任意分支或标签上的文件，仓库的分支、标签、提交和拉取请求列表，提交或拉取请求和它的 diff，以及两个分支之间的差异 |
+| `read` | 读取一条结果的全文（页面、工单、Wiki、文档、附件、代码文件，SharePoint 或 OneDrive 上的文件、页面或列表条目，或文件服务器上的文件或文件夹），Word、Excel、PowerPoint 和 PDF 会转成文字，draw.io 图转成图形里的文字和连线，zip 文件转成里面的文件列表（里面的每个文件也能读）。没有文字可给的文件（图片、扫描版 PDF、其他格式）会原样交出：保存到你的电脑上，把路径告诉模型，由模型用自己的工具打开；图片还会直接交给 Claude Code、Codex 和 OpenCode。模型也可以对任何文件要原文件而不是文字，比如要对 Excel 做计算、要看 PDF 的版面时。也可以直接给链接，包括 Confluence 的短链接（`/x/…`）和 SharePoint 的共享链接。在 Bitbucket 里还能读任意分支或标签上的文件，仓库的分支、标签、提交和拉取请求列表，提交或拉取请求和它的 diff，以及两个分支之间的差异 |
 
 这两个工具的每次调用都会列在**调用记录**里（和连接在同一页，在它下面），带着模型要查什么、访问了哪些系统（见[请求日志页](using-the-app.zh-CN.md#请求日志页)）。
 

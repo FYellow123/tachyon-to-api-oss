@@ -4,7 +4,7 @@
 
 ## 文件附件
 
-支持 Tachyon 网页聊天能上传的格式：png、jpg、jpeg、gif、webp、pdf、pptx、xlsx、docx、md、txt 和 csv（图片最大 20 MB，其他文件最大 50 MB，每条消息最多 10 个）。在 Claude Code 或 OpenCode 里照常提要求即可，例如“读一下 `C:\docs\spec.docx`”（macOS：“读一下 `~/Documents/spec.docx`”）：
+支持 Tachyon 网页聊天能上传的格式：png、jpg、jpeg、gif、webp、pdf、pptx、xlsx、docx、md、txt 和 csv（图片最大 20 MB，其他文件最大 50 MB，每条消息最多 10 个）。在 Claude Code、Codex 或 OpenCode 里照常提要求即可，例如“读一下 `C:\docs\spec.docx`”（macOS：“读一下 `~/Documents/spec.docx`”）：
 
 | 情况 | 处理方式 |
 |---|---|
@@ -35,7 +35,7 @@
 
 ## 回答语言
 
-应用不干预回答语言：发给模型的提示词里没有任何关于语言的指示，应用也不看你用什么语言写。回答用什么语言，由 Claude Code 或 OpenCode 发来的指令以及 Tachyon 自己的系统提示词决定。
+应用不干预回答语言：发给模型的提示词里没有任何关于语言的指示，应用也不看你用什么语言写。回答用什么语言，由 Claude Code、Codex 或 OpenCode 发来的指令以及 Tachyon 自己的系统提示词决定。
 
 - 要固定回答语言，请在客户端里设置：Claude Code 的 `language` 设置（`settings.json` 里的 `"language"`，例如 `"中文"`），或者在 CLAUDE.md、AGENTS.md 等指令文件里写一行。这些指令会原样传给模型。
 - Tachyon 自己的系统提示词偏向日语：客户端没有设置语言时，用中文或英文提问也经常得到日语回答。即使在 Claude Code 里设了 `language`，用日语写的问题仍可能用日语回答。

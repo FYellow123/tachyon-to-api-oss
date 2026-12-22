@@ -65,7 +65,12 @@ pub(super) fn translate(upstream: EventStream, plan: Arc<Plan>, proxy: Option<Ar
                             }
                         }
                     }
-                    "tool_call" => seen.builtin_call(&plan, &event),
+                    "tool_call" => {
+                        seen.builtin_call(&plan, &event);
+                        for e in turn.searches(&plan, &event) {
+                            yield Ok(e);
+                        }
+                    }
                     WEB_REFERENCES => seen.add_pages(&event),
                     "error" => {
                         yield Err(TachyonError::agent(&event));

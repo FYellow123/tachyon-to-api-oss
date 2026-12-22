@@ -5,7 +5,7 @@ English | [日本語](how-it-works.ja.md) | [中文](how-it-works.zh-CN.md) · [
 ## Overview
 
 ```
-Claude Code / OpenCode ──/v1/messages──▶ this app (127.0.0.1:8787) ──cookies──▶ Tachyon
+Claude Code / Codex / OpenCode ──/v1/messages──▶ this app (127.0.0.1:8787) ──cookies──▶ Tachyon
                                           │
                                           ├─ flattens system, tools and the history into one message for a new chat
                                           ├─ keeps that Tachyon chat for the conversation and sends it only what is new
@@ -13,7 +13,7 @@ Claude Code / OpenCode ──/v1/messages──▶ this app (127.0.0.1:8787) ─
                                           └─ turns <tool_call> in the model's output into tool_use
 ```
 
-Endpoints: `/v1/messages` (streaming and non-streaming), `/v1/messages/count_tokens`, `/v1/models`, `/ping` (liveness, does not contact Tachyon), `/health` (contacts Tachyon), and `/mcp` ([company knowledge search](knowledge-search.md)).
+Endpoints: `/v1/messages` (streaming and non-streaming), `/v1/responses` and `/codex/…` (OpenAI's Responses API, for [Codex](clients.md#codex)), `/v1/messages/count_tokens`, `/v1/models`, `/ping` (liveness, does not contact Tachyon), `/health` (contacts Tachyon), and `/mcp` ([company knowledge search](knowledge-search.md)).
 
 Tachyon has no public API: the app calls the internal interface of its web chat.
 

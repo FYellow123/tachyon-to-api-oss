@@ -1,5 +1,5 @@
-//! Putting Claude Code's launcher folder (~/.local/bin) on PATH: `claude install` only says how
-//! to do it by hand. Windows: the user's PATH (new terminals get it); macOS: a line in the login
+//! Putting a command folder on PATH: Claude Code's (~/.local/bin; `claude install` only says how
+//! to do it by hand), and Codex's. Windows: the user's PATH (new terminals get it); macOS: a line in the login
 //! shell's profile. Left there on uninstall (other tools use the folder too).
 
 use std::path::Path;

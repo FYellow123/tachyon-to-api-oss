@@ -1,5 +1,5 @@
 //! Windows' registry: the uninstall entries of installed apps (per user and per machine, both
-//! registry views), and the PATH saved for new processes.
+//! registry views), the user's package of Codex's desktop app, and the PATH saved for new processes.
 
 use std::path::PathBuf;
 
@@ -9,6 +9,8 @@ use winreg::{RegKey, HKEY};
 use super::detect::UninstallEntry;
 
 const UNINSTALL: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall";
+/// The packages (MSIX) the user has, by their full names.
+const PACKAGES: &str = r"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages";
 const MACHINE_ENVIRONMENT: &str = r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment";
 
 /// The hives and views an uninstall entry can be in; the name is the start of its key.
@@ -30,7 +32,6 @@ pub(super) fn entries() -> Vec<UninstallEntry> {
             found.push(UninstallEntry {
                 key: format!("{name}|{sub}"),
                 name: display,
-                publisher: value("Publisher"),
                 version: value("DisplayVersion"),
                 location: value("InstallLocation"),
                 uninstall: value("UninstallString"),
@@ -38,7 +39,20 @@ pub(super) fn entries() -> Vec<UninstallEntry> {
             });
         }
     }
+    found.extend(packages(super::codex::PACKAGE));
     found
+}
+
+/// The user's packages named `name`: "OpenAI.Codex_26.1215.9514.0_x64__2p2nqsd0c76g0".
+fn packages(name: &str) -> Vec<UninstallEntry> {
+    let Ok(root) = RegKey::predef(HKEY_CURRENT_USER).open_subkey_with_flags(PACKAGES, KEY_READ) else { return Vec::new() };
+    let entry = |full: String| {
+        let version = full.strip_prefix(name)?.strip_prefix('_')?.split('_').next()?.to_string();
+        let folder: String = root.open_subkey_with_flags(&full, KEY_READ).ok()?.get_value("PackageRootFolder").ok()?;
+        // An entry can outlive its package.
+        std::path::Path::new(&folder).exists().then(|| UninstallEntry { name: name.into(), version: Some(version), location: Some(folder), ..Default::default() })
+    };
+    root.enum_keys().flatten().filter_map(entry).collect()
 }
 
 /// The uninstall entry `key` (from entries) is still there.
