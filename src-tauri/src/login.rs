@@ -8,7 +8,7 @@
 //! Never logs cookie values, and strips query strings from logged URLs (they carry auth codes).
 
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, WebviewWindow, WebviewWindowBuilder, WindowEvent};
@@ -70,12 +70,51 @@ impl From<Problem> for Failure {
 /// destroy() frees a window's label only later, so every login window gets a label of its own.
 static WINDOWS: AtomicUsize = AtomicUsize::new(0);
 
+/// A login window, and what it told about itself. Its address says less than it seems on macOS:
+/// WKWebView has none after a page could not be opened, and gives the address it is still loading
+/// as the current one.
+pub(crate) struct LoginWindow {
+    window: WebviewWindow,
+    closed: Arc<AtomicBool>,
+    page: Arc<Mutex<Option<Url>>>,
+}
+
+impl std::ops::Deref for LoginWindow {
+    type Target = WebviewWindow;
+
+    fn deref(&self) -> &WebviewWindow {
+        &self.window
+    }
+}
+
+impl LoginWindow {
+    /// The user closed it, or it is gone.
+    pub(crate) fn closed(&self) -> bool {
+        self.closed.load(Ordering::SeqCst)
+    }
+
+    /// The page it shows (None: none yet, one that is still loading does not count).
+    pub(crate) fn page(&self) -> Option<Url> {
+        self.page.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    /// Open another login page in it.
+    pub(crate) fn go(&self, url: Url) -> tauri::Result<()> {
+        *self.page.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        self.window.navigate(url)
+    }
+}
+
 /// A window on the login page at `url` (Tachyon's, or one of the company's systems'): it starts
 /// blank, offers the saved passwords and is watched like the app's other WebViews. `name`: whose
 /// login it is, for its title; `visible`: false for a silent login.
-pub(crate) fn open_login_window(app: &AppHandle, label: &str, name: &str, visible: bool, url: Url) -> Result<WebviewWindow, Problem> {
+pub(crate) fn open_login_window(app: &AppHandle, label: &str, name: &str, visible: bool, url: Url) -> Result<LoginWindow, Problem> {
     let label = format!("{label}-{}", WINDOWS.fetch_add(1, Ordering::Relaxed));
+    let page = Arc::new(Mutex::new(None));
+    let shown = page.clone();
     let window = crate::app::devtools(WebviewWindowBuilder::new(app, label, crate::app::blank_page()))
+        // Started: the window has begun to show the page, after the server's redirects.
+        .on_page_load(move |_, load| *shown.lock().unwrap_or_else(|e| e.into_inner()) = Some(load.url().clone()))
         .on_navigation(|url| {
             log::debug!("login window: {}", without_query(url.as_str()));
             true
@@ -91,7 +130,14 @@ pub(crate) fn open_login_window(app: &AppHandle, label: &str, name: &str, visibl
         let _ = window.destroy();
         return Err(Problem::new("login.page").arg("name", name).because(e));
     }
-    Ok(window)
+    let closed = Arc::new(AtomicBool::new(false));
+    let gone = closed.clone();
+    window.on_window_event(move |event| {
+        if matches!(event, WindowEvent::CloseRequested { .. } | WindowEvent::Destroyed) {
+            gone.store(true, Ordering::SeqCst);
+        }
+    });
+    Ok(LoginWindow { window, closed, page })
 }
 
 /// The cookies the window's session has for `base`, as a Cookie header. On Windows this blocks

@@ -26,6 +26,8 @@ On the **Connections** page (in the **Company knowledge MCP** group of the navig
 
 When you connect again, the app revokes the token or key it created last time. The login window can save your password: it asks the first time you log in, and afterwards you can click an input box and pick the saved account (Windows only, and the same goes for the Tachyon login window). The login stays in the app's browser profile, so the next connection usually does not ask for the password again.
 
+If a system cannot be connected (it cannot be reached, it answers with errors, it does not tell the app that you are logged in, or it does not create a token that works), the login window closes by itself, usually within about 10 seconds, and the reason is shown on the **Connections** page. A connection you had before stays as it was. While you are still logging in, the window stays open for up to 5 minutes.
+
 ## The file server
 
 The file server needs no connecting and has no token: the app reads it with the account you are logged in to your computer with, so the models see exactly the shared folders and files you can open yourself.

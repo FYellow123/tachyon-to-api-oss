@@ -5,19 +5,60 @@
 
 use std::time::{Duration, Instant};
 
-use tauri::{AppHandle, Manager, WebviewWindow};
+use tauri::{AppHandle, Manager};
 
 use super::{set_mcp, sharepoint, update_knowledge};
 use crate::app::{note, note_error, publish, App};
-use crate::login::{cookie_header, open_login_window};
+use crate::login::{cookie_header, open_login_window, LoginWindow};
 use crate::config;
-use crate::knowledge::{self, Auth, Check, Linked};
+use crate::knowledge::{self, Auth, Linked, Service};
 use crate::problem::Problem;
 use crate::status::{Level, Link, LinkState};
 
 const POLL: Duration = Duration::from_secs(1);
 /// The session is asked again at least this often, even when its cookies did not change.
 const RECHECK: Duration = Duration::from_secs(5);
+
+/// A login window that cannot succeed is closed after this many checks in a row and this long.
+const GIVE_UP_CHECKS: u32 = 3;
+const GIVE_UP_AFTER: Duration = Duration::from_secs(10);
+
+/// Whether a login window can still succeed: the service may answer the login check with errors (it
+/// changed, it cannot be reached), or not know a user who has logged in. The window would stay
+/// open on a page where nothing is left to do.
+#[derive(Default)]
+pub(super) struct Trouble {
+    /// When the checks started to go wrong, and how many did since.
+    since: Option<(Instant, u32)>,
+}
+
+impl Trouble {
+    /// What a check at `now` found wrong (None: nothing, the user is still logging in). The
+    /// problem comes back once it has lasted: the window is to be closed.
+    pub(super) fn seen(&mut self, service: &str, problem: Option<Problem>, now: Instant) -> Option<Problem> {
+        let Some(problem) = problem else {
+            self.since = None;
+            return None;
+        };
+        log::debug!("{service} login check: {problem}");
+        let (first, checks) = self.since.get_or_insert((now, 0));
+        *checks += 1;
+        (*checks >= GIVE_UP_CHECKS && now.duration_since(*first) >= GIVE_UP_AFTER).then_some(problem)
+    }
+}
+
+/// `service` does not know a user whose window is back on its own pages. Only for a service whose
+/// login is on another site (Backlog, SharePoint): the others show their login form themselves
+/// (`left_login`). `page`: what the window shows.
+pub(super) fn not_recognized(service: &str, page: Option<&url::Url>, base: &url::Url) -> Option<Problem> {
+    page.is_some_and(|page| page.origin() == base.origin()).then(|| Problem::new("login.not_recognized").arg("service", service))
+}
+
+/// The window shows another page of `base` than its login page: the user may have logged in.
+fn left_login(service: Service, page: Option<&url::Url>, base: &url::Url) -> bool {
+    let login = format!("{}{}", base.path().trim_end_matches('/'), service.login_path());
+    page.is_some_and(|page| page.origin() == base.origin() && page.path() != login)
+}
 
 pub(super) enum Failure {
     /// The user closed the window.
@@ -113,17 +154,17 @@ fn login_url(service: Linked, cfg: &config::Knowledge) -> Result<url::Url, Probl
     url::Url::parse(&url).map_err(|e| Problem::new("knowledge.bad_address").arg("service", service.label()).arg("url", &url).because(e))
 }
 
-fn open_window(app: &AppHandle, service: Linked) -> Result<WebviewWindow, Problem> {
+fn open_window(app: &AppHandle, service: Linked) -> Result<LoginWindow, Problem> {
     let url = login_url(service, &app.state::<App>().cfg().knowledge)?;
     open_login_window(app, "knowledge-login", service.label(), true, url)
 }
 
 /// The next service's login page in the same window.
-fn show(window: &WebviewWindow, service: Linked, cfg: &config::Knowledge) {
+fn show(window: &LoginWindow, service: Linked, cfg: &config::Knowledge) {
     let _ = window.set_title(&format!("{} login", service.label()));
     match login_url(service, cfg) {
         Ok(url) => {
-            if let Err(e) = window.navigate(url) {
+            if let Err(e) = window.go(url) {
                 log::warn!("cannot open the {} login page: {e}", service.label());
             }
         }
@@ -133,7 +174,7 @@ fn show(window: &WebviewWindow, service: Linked, cfg: &config::Knowledge) {
 
 /// Wait until the window's session is logged in to `service`, then create and keep a token
 /// (SharePoint: keep the session). Who it is.
-async fn connect_one(app: &AppHandle, window: &WebviewWindow, service: Linked) -> Result<String, Failure> {
+async fn connect_one(app: &AppHandle, window: &LoginWindow, service: Linked) -> Result<String, Failure> {
     let state = app.state::<App>();
     let cfg = state.cfg().clone();
     let limit = Duration::from_secs_f64(cfg.login.timeout_seconds);
@@ -154,52 +195,65 @@ async fn connect_one(app: &AppHandle, window: &WebviewWindow, service: Linked) -
     let base = url::Url::parse(&format!("{}/", settings.url))
         .map_err(|e| Failure::Failed(Problem::new("knowledge.bad_address").arg("service", service.label()).arg("url", &settings.url).because(e)))?;
     let (mut last_cookie, mut last_check): (String, Option<Instant>) = (String::new(), None);
+    let mut trouble = Trouble::default();
     let (cookie, identity) = loop {
         if started.elapsed() > limit {
             return Err(Failure::Failed(Problem::new("login.timeout").arg("seconds", limit.as_secs())));
         }
         tokio::time::sleep(POLL).await;
-        if !state.running() || window.url().is_err() {
+        if window.closed() || !state.running() {
             return Err(Failure::Closed);
         }
-        let header = cookie_header(window, &base).map_err(Failure::Failed)?;
+        // macOS waits only a second for the cookies: one failure says nothing.
+        let header = match cookie_header(window, &base) {
+            Ok(header) => header,
+            Err(e) => match trouble.seen(service.label(), Some(e), Instant::now()) {
+                Some(problem) => return Err(Failure::Failed(problem)),
+                None => continue,
+            },
+        };
         let due = header != last_cookie || last_check.is_none_or(|t| t.elapsed() >= RECHECK);
-        if header.is_empty() || !due {
+        // Asked without cookies too: a site that cannot be reached sets none.
+        if !due {
             continue;
         }
         last_cookie.clone_from(&header);
         last_check = Some(Instant::now());
-        match knowledge::identity(service, &settings.url, Auth::Cookie(&header)).await {
+        let page = window.page();
+        let problem = match knowledge::identity(service, &settings.url, Auth::Cookie(&header)).await {
             Ok(Some(identity)) => break (header, identity),
-            Ok(None) => {}
-            Err(e) => log::debug!("{} login check: {e}", service.label()),
+            Ok(None) if service == Service::Backlog => not_recognized(service.label(), page.as_ref(), &base),
+            Ok(None) if left_login(service, page.as_ref(), &base) && knowledge::signed_in(service, &settings.url, &header).await => {
+                Some(Problem::new("login.not_recognized").arg("service", service.label()))
+            }
+            Ok(None) => None,
+            Err(e) => Some(e),
+        };
+        if let Some(problem) = trouble.seen(service.label(), problem, Instant::now()) {
+            return Err(Failure::Failed(problem));
         }
     };
     log::info!("logged in to {} in {:.1}s", service.label(), started.elapsed().as_secs_f64());
     let slug = identity.slug.as_deref();
-    let created = knowledge::create_token(service, &settings.url, &cookie, slug, &knowledge::token_name())
-        .await
-        .map_err(Failure::Failed)?;
-    let old = settings.token_id.clone();
-    if !old.is_empty() && old != created.id {
-        match knowledge::revoke_token(service, &settings.url, &cookie, slug, &old).await {
-            Ok(()) => log::info!("revoked the {} token the app created before", service.label()),
-            Err(e) => log::warn!("{e}"),
-        }
-    }
-    let knowledge::Created { token, id } = created;
-    update_knowledge(app, |a| {
+    // The token has to work before anything there was is touched: what goes wrong until then leaves
+    // the user with the connection they had.
+    let name = knowledge::token_name();
+    let (created, user) = knowledge::working_token(service, &settings.url, &cookie, slug, &name).await.map_err(Failure::Failed)?;
+    let saved = update_knowledge(app, |a| {
         let s = service.settings_mut(a);
-        s.token = token;
-        s.token_id = id;
+        s.token = created.token.clone();
+        s.token_id = created.id.clone();
     })
-    .await
-    .map_err(Failure::Failed)?;
-    log::info!("created a {} token for the app", service.label());
-    // A Backlog session does not say who it is: the new key does.
-    let saved = service.settings(&state.cfg().knowledge).clone();
-    match knowledge::check(service, &saved).await {
-        Check::Connected(user) if !user.name.is_empty() => Ok(user.name),
-        _ => Ok(identity.name),
+    .await;
+    if let Err(e) = saved {
+        knowledge::discard(service, &settings.url, &cookie, slug, &created).await;
+        return Err(Failure::Failed(e));
     }
+    log::info!("created a {} token for the app", service.label());
+    knowledge::revoke_older(service, &settings.url, &cookie, slug, &settings.token_id, &created, &name).await;
+    // A Backlog session does not say who it is: the new key does.
+    Ok(if user.name.is_empty() { identity.name } else { user.name })
 }
+
+#[cfg(test)]
+mod tests;

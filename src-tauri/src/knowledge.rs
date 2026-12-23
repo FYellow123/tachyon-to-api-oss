@@ -25,13 +25,13 @@ use serde::{Deserialize, Serialize};
 
 use crate::config;
 
-pub use identity::{check, identity, Check};
+pub use identity::{check, identity, signed_in, Check, Identity};
 pub use originals::{clear as clear_originals, Originals, Saved};
 pub use read::{read, Asked};
 pub use search::{search, SearchArgs};
 pub use sharepoint::{Renew, SharePoint};
 pub use smb::FileServer;
-pub use tokens::{create_token, revoke_token, token_name, Created};
+pub use tokens::{discard, revoke_older, token_name, working_token};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -313,6 +313,8 @@ pub(crate) fn http() -> &'static reqwest::Client {
         crate::net::client()
             .connect_timeout(Duration::from_secs(20))
             .timeout(Duration::from_secs(120))
+            // Each test has a runtime of its own: a connection kept from another one is dead.
+            .pool_max_idle_per_host(if cfg!(test) { 0 } else { usize::MAX })
             .redirect(reqwest::redirect::Policy::none())
             .build()
             .expect("HTTP client for the company search")

@@ -2,6 +2,7 @@
 
 use serde_json::Value;
 
+use super::tokens::BACKLOG_KEYS;
 use super::{encode, failed, request, Auth, Service};
 use crate::config;
 use crate::net::ThroughProxy;
@@ -74,9 +75,13 @@ pub async fn identity(service: Service, url: &str, auth: Auth<'_>) -> Result<Opt
         }
         // The API takes no cookies: a session shows itself on the page that lists the API keys.
         Service::Backlog if matches!(auth, Auth::Cookie(_)) => {
-            let response = get("/GetApiKeyList.action").header("X-Requested-With", "XMLHttpRequest").send_through_proxy().await.map_err(failed)?;
-            let listed = response.status().is_success() && response.json::<Value>().await.is_ok_and(|v| v.is_array());
-            Ok(listed.then(|| Identity { name: String::new(), slug: None }))
+            let response = get(BACKLOG_KEYS).header("X-Requested-With", "XMLHttpRequest").send_through_proxy().await.map_err(failed)?;
+            if response.status().as_u16() == 401 || response.status().is_redirection() {
+                return Ok(None);
+            }
+            // Anything else that is not the list is an error: Backlog may have changed its page.
+            let body: Value = json_of(service, response).await?;
+            Ok(body.is_array().then(|| Identity { name: String::new(), slug: None }))
         }
         Service::Backlog => {
             let response = get("/api/v2/users/myself").send_through_proxy().await.map_err(failed)?;
@@ -87,6 +92,21 @@ pub async fn identity(service: Service, url: &str, auth: Auth<'_>) -> Result<Opt
             Ok(Some(Identity { name: name_of(&body, &["name", "userId"]), slug: None }))
         }
     }
+}
+
+/// Whether Confluence, Jira or Bitbucket shows its own pages to a session as a logged-in user's:
+/// asked when its API says that nobody is logged in. Measured in Chrome on 2026-12-23: these pages
+/// answer with `X-AUSERNAME` (Jira: "anonymous" without a login) and have `data-username`.
+pub async fn signed_in(service: Service, url: &str, cookie: &str) -> bool {
+    let page = match service {
+        // Its login page sends a logged-in user on to this one.
+        Service::Bitbucket => "/dashboard",
+        _ => service.login_path(),
+    };
+    let request = request(service, reqwest::Method::GET, &format!("{url}{page}"), Auth::Cookie(cookie)).header("Accept", "text/html");
+    let Ok(response) = request.send_through_proxy().await else { return false };
+    let named = response.headers().get("x-ausername").and_then(|v| v.to_str().ok()).is_some_and(|user| !user.is_empty() && user != "anonymous");
+    named || response.text().await.is_ok_and(|html| html.split("data-username=\"").skip(1).any(|rest| !rest.starts_with('"')))
 }
 
 /// Check a service's token.

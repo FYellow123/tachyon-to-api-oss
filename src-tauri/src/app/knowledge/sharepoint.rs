@@ -6,12 +6,12 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use tauri::{AppHandle, Manager, WebviewWindow};
+use tauri::{AppHandle, Manager};
 
-use super::connect::Failure;
+use super::connect::{not_recognized, Failure, Trouble};
 use crate::app::{publish, App};
 use crate::knowledge::{Linked, SharePoint};
-use crate::login::{cookie_header, open_login_window};
+use crate::login::{cookie_header, open_login_window, LoginWindow};
 use crate::problem::Problem;
 use crate::status::{Link, LinkState};
 
@@ -27,38 +27,51 @@ const SILENT_STUCK: Duration = Duration::from_secs(10);
 
 /// Wait until `window`'s session is logged in to the SharePoint at `url`: its cookies and whose
 /// they are. `silent`: nobody sees the window, so a page that waits for the user ends it.
-pub(super) async fn logged_in(app: &AppHandle, window: &WebviewWindow, url: &str, limit: Duration, silent: bool) -> Result<(String, String), Failure> {
+pub(super) async fn logged_in(app: &AppHandle, window: &LoginWindow, url: &str, limit: Duration, silent: bool) -> Result<(String, String), Failure> {
     let state = app.state::<App>();
     let base = url::Url::parse(&format!("{url}/"))
         .map_err(|e| Failure::Failed(Problem::new("knowledge.bad_address").arg("service", "SharePoint").arg("url", url).because(e)))?;
     let started = Instant::now();
     let (mut last_cookie, mut last_check): (String, Option<Instant>) = (String::new(), None);
-    let (mut last_url, mut last_change) = (String::new(), Instant::now());
+    let (mut last_page, mut last_change) = (None, Instant::now());
+    let mut trouble = Trouble::default();
     loop {
         if started.elapsed() > limit {
             return Err(Failure::Failed(Problem::new("login.timeout").arg("seconds", limit.as_secs())));
         }
         tokio::time::sleep(POLL).await;
-        let Ok(current) = window.url() else { return Err(Failure::Closed) };
-        if !state.running() {
+        if window.closed() || !state.running() {
             return Err(Failure::Closed);
         }
-        if current.as_str() != last_url {
-            last_url = current.to_string();
+        let page = window.page();
+        if page != last_page {
+            last_page.clone_from(&page);
             last_change = Instant::now();
         }
-        let header = cookie_header(window, &base).map_err(Failure::Failed)?;
+        // macOS waits only a second for the cookies: one failure says nothing.
+        let header = match cookie_header(window, &base) {
+            Ok(header) => header,
+            Err(e) => match trouble.seen("SharePoint", Some(e), Instant::now()) {
+                Some(problem) => return Err(Failure::Failed(problem)),
+                None => continue,
+            },
+        };
         let due = header != last_cookie || last_check.is_none_or(|t| t.elapsed() >= RECHECK);
-        if !header.is_empty() && due {
+        // Asked without cookies too: a site that cannot be reached sets none.
+        if due {
             last_cookie.clone_from(&header);
             last_check = Some(Instant::now());
-            match SharePoint::identity(url, &header).await {
+            let problem = match SharePoint::identity(url, &header).await {
                 Ok(Some(identity)) => return Ok((header, identity.name)),
-                Ok(None) => {}
-                Err(e) => log::debug!("SharePoint login check: {e}"),
+                Ok(None) => not_recognized("SharePoint", page.as_ref(), &base),
+                Err(e) => Some(e),
+            };
+            // A hidden window has its own, short limit.
+            if let Some(problem) = trouble.seen("SharePoint", problem, Instant::now()).filter(|_| !silent) {
+                return Err(Failure::Failed(problem));
             }
         }
-        let elsewhere = current.as_str() != "about:blank" && current.origin() != base.origin();
+        let elsewhere = page.is_some_and(|page| page.as_str() != "about:blank" && page.origin() != base.origin());
         if silent && elsewhere && last_change.elapsed() > SILENT_STUCK {
             return Err(Failure::Failed(Problem::new("login.needs_input")));
         }
@@ -68,7 +81,7 @@ pub(super) async fn logged_in(app: &AppHandle, window: &WebviewWindow, url: &str
 /// A hidden login window, closed when this is dropped: also when the tool call that waits for
 /// the login is given up (its client hung up, or the search's time ran out), which drops the
 /// login where it waits. Nobody could close a hidden window that was left open.
-struct Hidden(WebviewWindow);
+struct Hidden(LoginWindow);
 
 impl Drop for Hidden {
     fn drop(&mut self) {
