@@ -50,7 +50,7 @@ One switch covers every kind of Codex: the command line, the desktop app (Codex 
 **Codex is logged in** (with ChatGPT or an OpenAI API key): it keeps its login, its own models and its default model.
 
 - Tachyon's models are added to the end of the list; their names end in **(Tachyon)**. You can switch between both kinds within a conversation.
-- Requests for Codex's own models pass through this app and go on to OpenAI as they are, with your own login and on your own plan. The app keeps nothing of them: they are not in the **Request log**, and your login is neither read nor saved.
+- Requests for Codex's own models pass through this app and go on to OpenAI as they are, with your own login and on your own plan. The app keeps nothing of them: they are not in **Requests**, and your login is neither read nor saved.
 - Because of that, Codex's own models cannot be reached either while the app is closed but the settings could not be put back. Normally, quitting the app or switching the routing off puts them back at once.
 
 Good to know:
@@ -74,7 +74,9 @@ If Claude Code, Codex or OpenCode is not on the computer, its switch on the stat
 |---|---|---|---|
 | Claude Code | The command-line version (Anthropic's native install) | Anthropic's `downloads.claude.ai`, checked against the SHA-256 in the release manifest | `~/.local/bin/claude` (Windows: `claude.exe`) and `~/.local/share/claude`. If `~/.local/bin` is not on the PATH, the app adds it: on Windows to the current user's PATH; on macOS it appends `export PATH="$HOME/.local/bin:$PATH"` to `~/.zprofile` (`~/.bash_profile` for bash users) unless that file already mentions `.local/bin` |
 | Codex | Your choice when you click **Install**: the command-line version, or the desktop app (OpenAI's ChatGPT app, with Codex in it) | Command line: OpenAI's `releases.openai.com`, checked against the SHA-256 of the release. Desktop app: Windows, the Microsoft Store (through `winget`); macOS, OpenAI's disk image, whose signature is checked | Command line: `~/.codex/packages/standalone`, with the command in `%LOCALAPPDATA%\Programs\OpenAI\Codex\bin` (added to your PATH) or, on macOS, `~/.local/bin`; Codex keeps it up to date by itself. Desktop app: where the Store puts it; macOS: `/Applications` |
-| OpenCode | The desktop app | The latest version from `opencode.ai`, also compared with the SHA-256 published on GitHub when GitHub can be reached | Windows: for the current user only (`%LOCALAPPDATA%\Programs\ai.opencode.desktop`, with Start menu and desktop shortcuts); macOS: `/Applications` (or `~/Applications` if that fails) |
+| OpenCode | The desktop app | The latest version from `opencode.ai`, also compared with the SHA-256 published on GitHub when GitHub can be reached | Windows: for the current user only (`%LOCALAPPDATA%\Programs\ai.opencode.desktop`, with a Start menu shortcut); macOS: `/Applications` (or `~/Applications` if that fails) |
+
+- For Codex, **Install** asks which kind you want:
 
 - The download progress is shown on the status page. If the installation fails, the reason is shown there (and on the **Clients** card of the settings page), and clicking the client in the route map tries again.
 
@@ -90,11 +92,11 @@ If Claude Code, Codex or OpenCode is not on the computer, its switch on the stat
 
 ## Default model
 
-Choose it on the status page or in the tray menu. The list has two groups: **Latest of a family** (for example "Latest Opus (now Claude Opus 5.5)", which follows new versions) and **All models**. It is OpenCode's default model and the default model of new Claude Code sessions (you can still switch with `/model` in a session); a Claude Code that is logged in keeps its own default (see [When Claude Code has its own login](#when-claude-code-has-its-own-login)). With "latest Opus", the app leaves Claude Code's `model` as it was before routing (if it was not set, Claude Code uses its own default, Opus, which is mapped to the latest Opus on Tachyon). It is also used when a model name from a client matches nothing (see Model mapping).
+Choose it on the status page or in the tray menu. The list has two groups: **Latest of a family** (for example "Latest Opus (now Claude Opus 5.5)", which follows new versions) and **All models**. It is OpenCode's default model and the default model of new Claude Code and Codex sessions (you can still switch with `/model` in a session); a Claude Code or Codex that is logged in keeps its own default (see [When Claude Code has its own login](#when-claude-code-has-its-own-login) and [Codex](#codex)). With "latest Opus", the app leaves Claude Code's `model` as it was before routing (if it was not set, Claude Code uses its own default, Opus, which is mapped to the latest Opus on Tachyon). It is also used when a model name from a client matches nothing (see Model mapping).
 
 ## Default effort
 
-Choose it on the **Default model** card of the status page (default: `HIGH`). While Claude Code is routed and not logged in, it is the default effort of new Claude Code sessions: the app writes it to `effortLevel`, and you can still change it with `/effort` in a session. Claude Code remembers at most `xhigh`, so `MAX` is written as `xhigh`; choose `max` with `/effort` in a session. The proxy also uses it when a client does not ask for an effort (see Effort mapping). Tiers the default model does not support are shown fainter (hover for the reason); you can still choose one, since the default effort applies to every model, and requests to a model that does not support it use the nearest tier it does. When you change the default model and it does not support the current default effort, the app moves the default effort to the nearest tier the new model supports and keeps it there. Efforts you set with `/effort` while routed are kept after routing is switched off.
+Choose it on the **Default model** card of the status page (default: `HIGH`). While Claude Code is routed and not logged in, it is the default effort of new Claude Code sessions: the app writes it to `effortLevel`, and you can still change it with `/effort` in a session. Claude Code remembers at most `xhigh`, so `MAX` is written as `xhigh`; choose `max` with `/effort` in a session. The same goes for Codex: while it is routed and not logged in, new sessions start at this effort (`model_reasoning_effort`), and `/model` changes it. The proxy also uses it when a client does not ask for an effort (see Effort mapping). Tiers the default model does not support are shown fainter (hover for the reason); you can still choose one, since the default effort applies to every model, and requests to a model that does not support it use the nearest tier it does. When you change the default model and it does not support the current default effort, the app moves the default effort to the nearest tier the new model supports and keeps it there. Efforts you set with `/effort` while routed are kept after routing is switched off.
 
 ## Choosing a model in Claude Code
 
@@ -104,6 +106,18 @@ While Claude Code is routed, its `/model` lists only **Default and the Tachyon c
 - Claude Code recognises the Claude rows by itself (effort tiers and thinking work as for the matching Claude model). The GPT, Gemini and other rows show the effort tiers of Claude Opus 4.6: `/effort` (or ←/→ in `/model`) offers low, medium, high and max, and the app rounds to the tiers the model actually supports. There is no xhigh. Until you choose an effort for a row, it uses the default effort the app writes to `effortLevel`. The `[1m]` lets the app set these rows' compaction window above 200K (see Context length).
 - The list follows Tachyon every 10 minutes, and Claude Code reloads its settings file by itself.
 - You can also name a model directly: `claude --model tachyon/gpt-6-luna[1m]`, `claude --model gemini-4-argon:max`, `opencode -m tachyon/CLAUDE_OPUS_5_5#max`. (For GPT and Gemini, keep the `[1m]`: see Context length.)
+
+## Choosing a model in Codex
+
+While Codex is routed, its model list has Tachyon's chat models: only these when Codex is not logged in, and after its own ones when it is (see [Codex](#codex)).
+
+In the command line, type `/model`, choose a model and then its effort:
+
+In the desktop app, click the model name under the input box, then the model name in the box that opens (the slider there is the effort):
+
+- The model you choose becomes Codex's default until the routing is switched off or the app quits.
+- **The desktop app asks you to sign in?** It was opened before Codex was routed: turn the Codex switch on, quit the desktop app and start it again. It then needs no login.
+- The first time it starts, the desktop app asks a few questions about you and offers to import your settings and chats from Claude Code. You can skip both.
 
 ## Choosing a model in OpenCode
 

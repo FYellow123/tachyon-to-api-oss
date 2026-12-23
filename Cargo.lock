@@ -4186,7 +4186,7 @@ dependencies = [
 
 [[package]]
 name = "tachyon-to-api"
-version = "1.4.0"
+version = "1.4.1"
 dependencies = [
  "async-stream",
  "axum",

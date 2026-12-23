@@ -33,7 +33,7 @@ pub fn launch(client: Client, kind: Kind, places: &Places) -> Result<String, Str
         Client::Codex if kind == Kind::Desktop => {
             let installed = detect(client, places).into_iter().find(|i| i.kind == Kind::Desktop);
             let Some(installed) = installed else { return Err("the desktop app is not found".into()) };
-            let opened = desktop_app("Codex", Path::new(&installed.path))?;
+            let opened = desktop_app("Codex", &["Codex.exe"], Path::new(&installed.path))?;
             through_launcher(&opened)?;
             Ok(opened.program)
         }
@@ -49,7 +49,7 @@ pub fn launch(client: Client, kind: Kind, places: &Places) -> Result<String, Str
         Client::Opencode => {
             let installed = detect(client, places).into_iter().find(|i| i.kind == Kind::Desktop);
             let Some(installed) = installed else { return Err("the desktop app is not found".into()) };
-            let opened = desktop_app("OpenCode", Path::new(&installed.path))?;
+            let opened = desktop_app("OpenCode", &OPENCODE_PROGRAMS, Path::new(&installed.path))?;
             through_launcher(&opened)?;
             Ok(opened.program)
         }
@@ -90,12 +90,20 @@ fn terminal(home: &Path, launcher: &Path) -> Result<Opened, String> {
     Ok(Opened { name: "a PowerShell window", program: "powershell.exe".into(), parameters: shell, folder: plain(home)?, path })
 }
 
-/// `installed`: the desktop app's folder (Windows) or its bundle (macOS).
-fn desktop_app(name: &'static str, installed: &Path) -> Result<Opened, String> {
-    let program = if cfg!(windows) { installed.join(format!("{name}.exe")) } else { installed.to_path_buf() };
-    if !program.exists() {
-        return Err(format!("{} is not there", program.display()));
-    }
+/// The OpenCode desktop app's program on Windows: its name since 2.6, and the one before.
+const OPENCODE_PROGRAMS: [&str; 2] = ["opencode-desktop.exe", "OpenCode.exe"];
+
+/// `installed`: the desktop app's folder (Windows, with one of `programs` in it) or its bundle
+/// (macOS).
+fn desktop_app(name: &'static str, programs: &[&str], installed: &Path) -> Result<Opened, String> {
+    let program = match cfg!(windows) {
+        true => programs.iter().map(|program| installed.join(program)).find(|program| program.exists()),
+        false => Some(installed.to_path_buf()).filter(|bundle| bundle.exists()),
+    };
+    let program = program.ok_or_else(|| match cfg!(windows) {
+        true => format!("{} has no {}", installed.display(), programs.join(" or ")),
+        false => format!("{} is not there", installed.display()),
+    })?;
     Ok(Opened { name, program: plain(&program)?, parameters: String::new(), folder: plain(installed)?, path: String::new() })
 }
 
@@ -223,6 +231,21 @@ mod tests {
         assert!(std::env::split_paths(&path_with(folder)).any(|entry| entry == folder));
         let first = std::env::split_paths(&std::env::var_os("PATH").unwrap()).next().unwrap();
         assert_eq!(path_with(&first), std::env::var_os("PATH").unwrap());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn opencodes_program_by_its_new_name_or_the_old_one() {
+        let folder = std::env::temp_dir().join(format!("tta-launch-{}", uuid::Uuid::new_v4().simple()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let missing = desktop_app("OpenCode", &OPENCODE_PROGRAMS, &folder).unwrap_err();
+        assert!(missing.ends_with("has no opencode-desktop.exe or OpenCode.exe"), "{missing}");
+        for program in ["OpenCode.exe", "opencode-desktop.exe"] {
+            std::fs::write(folder.join(program), "").unwrap();
+            let opened = desktop_app("OpenCode", &OPENCODE_PROGRAMS, &folder).unwrap();
+            assert_eq!(opened.program, folder.join(program).display().to_string());
+        }
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 
     #[test]

@@ -6,7 +6,7 @@ What to know when this computer reaches the internet through the company proxy.
 
 ## How the app finds the proxy
 
-- **The app finds the company proxy by itself.** It uses the proxy in the `HTTPS_PROXY` / `HTTP_PROXY` environment variables if they are set, and otherwise the system's proxy settings. That includes a proxy the system finds by itself: on Windows with **Automatically detect settings** or a setup script, on macOS with **Auto proxy discovery** or **Automatic proxy configuration**. Claude Code and OpenCode do not do this by themselves; and Codex does so only in part; see [Claude Code](#claude-code), [Codex](#codex) and [OpenCode](#opencode) for what the app sets for them.
+- **The app finds the company proxy by itself.** It uses the proxy in the `HTTPS_PROXY` / `HTTP_PROXY` environment variables if they are set, and otherwise the system's proxy settings. That includes a proxy the system finds by itself: on Windows with **Automatically detect settings** or a setup script, on macOS with **Auto proxy discovery** or **Automatic proxy configuration**. Claude Code and OpenCode do not do this by themselves, and Codex does so only in part: see [Claude Code](#claude-code), [Codex](#codex) and [OpenCode](#opencode) for what the app sets for them.
 - **The company proxy sometimes answers 407.** Every request the app sends is retried for about a minute while the proxy answers 407; if it keeps failing, the client gets a 502.
 
 ## Claude Code

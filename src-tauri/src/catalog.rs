@@ -38,6 +38,13 @@ pub fn capacity_bytes(model: &str) -> usize {
     data::current().capacity(model).bytes
 }
 
+/// A model's price in credits per 1000 tokens, from Tachyon's record of it: what the model writes
+/// (what it reads costs less, and less again from the cache). `pricePerThousandTokens` is what
+/// Tachyon called the same price until December 2026.
+pub fn price(record: &serde_json::Value) -> Option<f64> {
+    record["pricing"]["outputCreditPerThousandTokens"].as_f64().or_else(|| record["pricePerThousandTokens"].as_f64())
+}
+
 /// The context window clients are told for `model` (see window_for).
 pub fn context_window(model: &str) -> u64 {
     window_for(capacity_bytes(model))

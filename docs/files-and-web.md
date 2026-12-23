@@ -21,15 +21,16 @@ Once a file is attached, the model reads it with Tachyon's built-in `read_media`
 
 ## The web: searching and reading pages
 
-Just ask, for example "look up the source of xxx on GitHub" or "what is the latest version of xxx". Whether to go online and which tool to use is up to the model, as with any other tool, and the client asks for permission as usual. The web is reached through **the client's own web tools**:
+Just ask, for example "look up the source of xxx on GitHub" or "what is the latest version of xxx". Whether to go online and which tool to use is up to the model, as with any other tool, and the client asks for permission as usual. The web is reached through **the client's own web tools**, except in Codex, whose web search is Tachyon's:
 
 | Tool | Runs on | Notes |
 |---|---|---|
 | Claude Code `WebFetch`, OpenCode `webfetch` | Your computer | Fetches the page directly from your computer, so internal company pages work too. Claude Code's WebFetch summarises the page once more with Haiku (through this app, free of charge), so the content is not guaranteed word for word. To see source code exactly, ask the model to use `curl` or `gh` through Bash. On a computer that needs a proxy for the internet, see [Behind a company proxy](company-proxy.md) |
 | Claude Code `WebSearch` | Tachyon | WebSearch sends one more request to this app, which hands it to Tachyon's web search (`web_explore`) and returns the answer and source links in Anthropic's format |
+| Codex's web search | Tachyon | Tachyon's web search answers within the same conversation, without one more request |
 | OpenCode `websearch` | Your computer → Exa | OpenCode's own search service; it does not go through this app |
 
-- How Tachyon's model reads attached files (`read_media`) and gets to use the client's web tools (Tachyon's own prompt says web search is off, and its native search stays off) is handled by the app: there is nothing for you to do.
+- How Tachyon's model reads attached files (`read_media`) and gets to use the client's web tools (Tachyon's own prompt says web search is off, and its native search stays off, except for the web search of Codex) is handled by the app: there is nothing for you to do.
 - Claude Code's WebSearch and WebFetch are deferred tools, so the model first calls `ToolSearch` to load them. This is normal.
 - For a search that went through Tachyon, the request's details in the request log show how many web sources it used (**Web sources**).
 

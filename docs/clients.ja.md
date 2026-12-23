@@ -74,7 +74,9 @@ Claude Code・Codex・OpenCode がパソコンに入っていない場合、状�
 |---|---|---|---|
 | Claude Code | コマンドライン版（Anthropic 公式のネイティブインストール） | Anthropic の `downloads.claude.ai`。リリースマニフェストの SHA-256 で検証します | `~/.local/bin/claude`（Windows は `claude.exe`）と `~/.local/share/claude`。`~/.local/bin` が PATH に入っていなければ、アプリが追加します：Windows では現在のユーザーの PATH に追加し、macOS では `~/.zprofile`（bash を使っている場合は `~/.bash_profile`）に `export PATH="$HOME/.local/bin:$PATH"` を追記します（そのファイルにすでに `.local/bin` が書かれている場合を除く） |
 | Codex | **インストール** を押したときに選びます：コマンドライン版、またはデスクトップ版（Codex を含む OpenAI の ChatGPT アプリ） | コマンドライン版：OpenAI の `releases.openai.com`。リリースの SHA-256 で検証します。デスクトップ版：Windows は Microsoft Store（`winget` 経由）、macOS は OpenAI のディスクイメージ（署名を確認します） | コマンドライン版：`~/.codex/packages/standalone`。コマンドは `%LOCALAPPDATA%\Programs\OpenAI\Codex\bin`（PATH に追加します）、macOS では `~/.local/bin`。更新は Codex が自分で行います。デスクトップ版：Store の標準の場所。macOS は `/Applications` |
-| OpenCode | デスクトップ版 | `opencode.ai` の最新版。GitHub に接続できる場合は、GitHub で公開されている SHA-256 とも照合します | Windows：現在のユーザーだけにインストール（`%LOCALAPPDATA%\Programs\ai.opencode.desktop`。スタートメニューとデスクトップにショートカットを作成）。macOS：`/Applications`（失敗した場合は `~/Applications`） |
+| OpenCode | デスクトップ版 | `opencode.ai` の最新版。GitHub に接続できる場合は、GitHub で公開されている SHA-256 とも照合します | Windows：現在のユーザーだけにインストール（`%LOCALAPPDATA%\Programs\ai.opencode.desktop`。スタートメニューにショートカットを作成）。macOS：`/Applications`（失敗した場合は `~/Applications`） |
+
+- Codex の **インストール** では、どちらを入れるかを選びます：
 
 - ダウンロードの進み具合は状態ページに表示されます。インストールに失敗した場合は、その理由が状態ページ（と設定ページの **クライアント** カード）に表示され、経路図のクライアントをクリックすると再試行します。
 
@@ -90,11 +92,11 @@ Claude Code・Codex・OpenCode がパソコンに入っていない場合、状�
 
 ## デフォルトモデル
 
-状態ページかトレイメニューで選びます。一覧は 2 つのグループに分かれています：**シリーズの最新版**（例：「最新の Opus（現在 Claude Opus 5.5）」。新しいバージョンに追従します）と **すべてのモデル** です。選んだモデルは OpenCode のデフォルトモデルになり、新しく開く Claude Code セッションのデフォルトモデルにもなります（セッション内では `/model` で切り替えられます）。ログイン済みの Claude Code は自身のデフォルトのままです（[Claude Code がログイン済みの場合](#claude-code-がログイン済みの場合) を参照）。「最新の Opus」のときは、Claude Code の `model` をルーティング前のままにします（設定されていなければ、Claude Code は自身の既定である Opus を使い、それが Tachyon の最新の Opus に対応付けられます）。クライアントから届いたモデル名がどれにも一致しないときもこのモデルを使います（モデルの対応付け を参照）。
+状態ページかトレイメニューで選びます。一覧は 2 つのグループに分かれています：**シリーズの最新版**（例：「最新の Opus（現在 Claude Opus 5.5）」。新しいバージョンに追従します）と **すべてのモデル** です。選んだモデルは OpenCode のデフォルトモデルになり、新しく開く Claude Code と Codex のセッションのデフォルトモデルにもなります（セッション内では `/model` で切り替えられます）。ログイン済みの Claude Code と Codex は自身のデフォルトのままです（[Claude Code がログイン済みの場合](#claude-code-がログイン済みの場合) と [Codex](#codex) を参照）。「最新の Opus」のときは、Claude Code の `model` をルーティング前のままにします（設定されていなければ、Claude Code は自身の既定である Opus を使い、それが Tachyon の最新の Opus に対応付けられます）。クライアントから届いたモデル名がどれにも一致しないときもこのモデルを使います（モデルの対応付け を参照）。
 
 ## デフォルトの Effort
 
-状態ページの **デフォルトモデル** カードで選びます（既定は `HIGH`）。Claude Code がルーティング中でログインしていない間は、新しく開く Claude Code セッションのデフォルトの Effort になります：アプリがこれを `effortLevel` に書き込み、セッション内では `/effort` で変更できます。Claude Code が保存できるのは `xhigh` までなので、`MAX` は `xhigh` として書き込みます。`max` はセッション内で `/effort` から選んでください。クライアントが Effort を指定しないときも、プロキシはこの値を使います（Effort の対応付け を参照）。デフォルトモデルが対応していない段階は薄く表示されます（マウスを載せると理由が表示されます）。デフォルトの Effort はすべてのモデルに使われるので、その段階も選べます。対応していないモデルへのリクエストでは、対応している最も近い段階が使われます。デフォルトモデルを切り替えたとき、新しいモデルが現在のデフォルトの Effort に対応していなければ、アプリはデフォルトの Effort を新しいモデルが対応する最も近い段階に変更し、そのまま保持します。ルーティング中に `/effort` で設定した Effort は、ルーティングをオフにした後も残ります。
+状態ページの **デフォルトモデル** カードで選びます（既定は `HIGH`）。Claude Code がルーティング中でログインしていない間は、新しく開く Claude Code セッションのデフォルトの Effort になります：アプリがこれを `effortLevel` に書き込み、セッション内では `/effort` で変更できます。Claude Code が保存できるのは `xhigh` までなので、`MAX` は `xhigh` として書き込みます。`max` はセッション内で `/effort` から選んでください。Codex も同じで、ルーティング中でログインしていない間は、新しいセッションがこの Effort で始まり（`model_reasoning_effort`）、`/model` で変更できます。クライアントが Effort を指定しないときも、プロキシはこの値を使います（Effort の対応付け を参照）。デフォルトモデルが対応していない段階は薄く表示されます（マウスを載せると理由が表示されます）。デフォルトの Effort はすべてのモデルに使われるので、その段階も選べます。対応していないモデルへのリクエストでは、対応している最も近い段階が使われます。デフォルトモデルを切り替えたとき、新しいモデルが現在のデフォルトの Effort に対応していなければ、アプリはデフォルトの Effort を新しいモデルが対応する最も近い段階に変更し、そのまま保持します。ルーティング中に `/effort` で設定した Effort は、ルーティングをオフにした後も残ります。
 
 ## Claude Code でモデルを選ぶ
 
@@ -104,6 +106,18 @@ Claude Code のルーティング中は、`/model` に **Default と Tachyon の
 - Claude の行は Claude Code 自身が認識します（Effort の段階や thinking は、対応する Claude モデルと同じように動きます）。GPT、Gemini などの行には Claude Opus 4.6 の Effort の段階が表示されます：`/effort`（または `/model` の ←/→）で low、medium、high、max を選べ、アプリがそのモデルが実際に対応する段階に丸めます。xhigh はありません。行ごとに Effort を選ぶまでは、アプリが `effortLevel` に書き込んだデフォルトの Effort が使われます。`[1m]` があることで、アプリはこれらの行の圧縮ウィンドウを 200K より大きく設定できます（コンテキスト長 を参照）。
 - 一覧は 10 分ごとに Tachyon に合わせて更新され、Claude Code は設定ファイルを自動で読み直します。
 - モデルを直接指定することもできます：`claude --model tachyon/gpt-6-luna[1m]`、`claude --model gemini-4-argon:max`、`opencode -m tachyon/CLAUDE_OPUS_5_5#max`（GPT と Gemini では `[1m]` を付けたままにしてください：コンテキスト長 を参照）。
+
+## Codex でモデルを選ぶ
+
+Codex のルーティング中は、モデル一覧に Tachyon のチャットモデルが並びます。Codex がログインしていなければこれらだけ、ログイン済みなら Codex 自身のモデルの後ろに並びます（[Codex](#codex) を参照）。
+
+コマンドライン版では `/model` と入力し、モデル、続けて Effort を選びます：
+
+デスクトップ版では、入力欄の下のモデル名をクリックし、開いた枠の中のモデル名をもう一度クリックします（その下のスライダーは Effort です）：
+
+- 選んだモデルは、ルーティングをオフにするかアプリを終了するまで、Codex のデフォルトになります。
+- **デスクトップ版でサインインを求められる場合**：Codex をルーティングする前に開いたためです。Codex のスイッチをオンにしてから、デスクトップ版を終了して起動し直してください。ログインは不要になります。
+- デスクトップ版は初回の起動時に、簡単な質問をいくつか表示し、Claude Code の設定やチャットの取り込みを提案します。どちらもスキップできます。
 
 ## OpenCode でモデルを選ぶ
 

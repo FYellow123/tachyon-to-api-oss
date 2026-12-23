@@ -2,7 +2,7 @@
 
 English | [日本語](quick-start.ja.md) | [中文](quick-start.zh-CN.md) · [Back to README](../README.md)
 
-From installing to using Tachyon's models in Claude Code, Codex or OpenCode: six steps, about 5 minutes. Use any of the three clients, or all of them; the steps below show Claude Code and OpenCode, and [Codex](clients.md#codex) works the same way. The screenshots are the dark interface on Windows 11; the app follows the system's light or dark setting, and what differs on macOS is described in words.
+From installing to using Tachyon's models in Claude Code, Codex or OpenCode: six steps, about 5 minutes. Use any of the three clients, or all of them; the steps below show each of them. The screenshots are the dark interface on Windows 11; the app follows the system's light or dark setting, and what differs on macOS is described in words.
 
 ## 1. Install
 
@@ -39,15 +39,17 @@ With a switch on, the line from that client to the proxy and on to Tachyon light
 
 **Claude Code**: open a new terminal window and run `claude`.
 
-**Codex**: run `codex` in a new terminal window, or start the desktop app or your editor again. `/model` (in the desktop app, the model name under the input box) lists Tachyon's models; see [Codex](clients.md#codex) for how that looks when Codex is logged in.
+**Codex**: run `codex` in a new terminal window, or start the desktop app or your editor again. It needs no OpenAI account; if Codex is logged in, see [Codex](clients.md#codex).
 
-**OpenCode**: open OpenCode (the desktop app from the Start menu or its desktop shortcut; the command-line version by running `opencode` in a terminal). **Tachyon / …** under the input box is the current model.
+**OpenCode**: open OpenCode (the desktop app from the Start menu; the command-line version by running `opencode` in a terminal). **Tachyon / …** under the input box is the current model.
 
 ## 5. Choose a model
 
 You do not have to: the default is the model chosen on the **Default model** card of the status page (see [Default model](clients.md#default-model)).
 
 **Claude Code**: type `/model`. The list shows Tachyon's chat models, with the price and whether images are supported in the description. (If Claude Code is logged in, its own models stay in the list and Tachyon's are added: see [When Claude Code has its own login](clients.md#when-claude-code-has-its-own-login).) Choose with the up and down keys; the left and right keys change the effort.
+
+**Codex**: type `/model` in the command line. In the desktop app, click the model name under the input box, then the model name in the box that opens (see [Choosing a model in Codex](clients.md#choosing-a-model-in-codex)).
 
 **OpenCode**: click the model name under the input box to open the model list and type `Tachyon` in the search box: the models the app provides have **(Tachyon)** after their names. OpenCode's own models in the list do not go through this app.
 
@@ -56,6 +58,8 @@ You do not have to: the default is the model chosen on the **Default model** car
 Use it as you always do. The model can read files, look at pictures and search the web (see [Files, the web and the reply language](files-and-web.md)).
 
 **Claude Code**:
+
+**Codex** (command line, and desktop app):
 
 **OpenCode**:
 

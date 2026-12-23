@@ -150,7 +150,7 @@ async fn copy_app(mount: &Path, team: Option<&str>) -> Result<(), Problem> {
 pub(super) async fn uninstall(installation: &Installation) -> Result<(), Problem> {
     if cfg!(windows) {
         let line = installation.uninstaller.as_deref().ok_or_else(|| Problem::new("opencode.no_uninstaller"))?;
-        let (program, args) = silent_uninstaller(line).ok_or_else(|| Problem::new("opencode.uninstaller").arg("line", line))?;
+        let (program, args) = program_and_args(line).ok_or_else(|| Problem::new("opencode.uninstaller").arg("line", line))?;
         let mut command = Command::new(&program);
         command.args(&args);
         run(command, INSTALL_TIMEOUT).await?;
@@ -161,15 +161,13 @@ pub(super) async fn uninstall(installation: &Installation) -> Result<(), Problem
     super::remove_all(&paths)
 }
 
-/// The program and arguments of an uninstaller's command line, with /S (silent) for NSIS.
-fn silent_uninstaller(line: &str) -> Option<(String, Vec<String>)> {
+/// The program and arguments of an uninstaller's command line. It is a silent one already
+/// (detect.rs): how to say so is up to the program (`/S`; `--quiet` since OpenCode 2.6, which
+/// refuses `/S`).
+fn program_and_args(line: &str) -> Option<(String, Vec<String>)> {
     let program = super::detect::program_of(line)?;
     let rest = line.trim().trim_start_matches('"').get(program.len()..)?.trim_start_matches('"');
-    let mut args: Vec<String> = rest.split_whitespace().map(String::from).collect();
-    if !args.iter().any(|a| a.eq_ignore_ascii_case("/S")) {
-        args.push("/S".into());
-    }
-    Some((program, args))
+    Some((program, rest.split_whitespace().map(String::from).collect()))
 }
 
 #[cfg(windows)]
@@ -219,11 +217,12 @@ mod tests {
     }
 
     #[test]
-    fn uninstallers_run_silently() {
-        let (program, args) = silent_uninstaller(r#""C:\A B\Uninstall OpenCode.exe" /currentuser"#).unwrap();
-        assert_eq!(program, r"C:\A B\Uninstall OpenCode.exe");
-        assert_eq!(args, ["/currentuser", "/S"]);
-        let (program, args) = silent_uninstaller(r"C:\A\uninstall.exe /currentuser /S").unwrap();
+    fn uninstallers_run_as_registered() {
+        // 2.6.7: another argument is an error to it.
+        let (program, args) = program_and_args(r#""C:\A B\opencode-desktop.exe" --uninstall --quiet"#).unwrap();
+        assert_eq!(program, r"C:\A B\opencode-desktop.exe");
+        assert_eq!(args, ["--uninstall", "--quiet"]);
+        let (program, args) = program_and_args(r"C:\A\uninstall.exe /currentuser /S").unwrap();
         assert_eq!((program.as_str(), args), (r"C:\A\uninstall.exe", vec!["/currentuser".to_string(), "/S".into()]));
     }
 }

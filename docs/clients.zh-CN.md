@@ -74,7 +74,9 @@
 |---|---|---|---|
 | Claude Code | 命令行版（Anthropic 的原生安装） | Anthropic 的 `downloads.claude.ai`，按发布清单里的 SHA-256 校验 | `~/.local/bin/claude`（Windows：`claude.exe`）和 `~/.local/share/claude`。`~/.local/bin` 不在 PATH 里时，应用会把它加进去：Windows 上加到当前用户的 PATH；macOS 上在 `~/.zprofile`（bash 用户是 `~/.bash_profile`）末尾追加 `export PATH="$HOME/.local/bin:$PATH"`，除非该文件里已经提到 `.local/bin` |
 | Codex | 点**安装**时由你选：命令行版，或桌面版（OpenAI 的 ChatGPT 应用，内含 Codex） | 命令行版：OpenAI 的 `releases.openai.com`，按发布信息里的 SHA-256 校验。桌面版：Windows 从微软商店安装（通过 `winget`）；macOS 用 OpenAI 的磁盘映像，并检查签名 | 命令行版：`~/.codex/packages/standalone`，命令在 `%LOCALAPPDATA%\Programs\OpenAI\Codex\bin`（会加进 PATH），macOS 上在 `~/.local/bin`；之后由 Codex 自己更新。桌面版：商店的默认位置；macOS：`/Applications` |
-| OpenCode | 桌面版 | `opencode.ai` 上的最新版；能连上 GitHub 时，还会和 GitHub 上公布的 SHA-256 比对 | Windows：只为当前用户安装（`%LOCALAPPDATA%\Programs\ai.opencode.desktop`，带开始菜单和桌面快捷方式）；macOS：`/Applications`（失败时装到 `~/Applications`） |
+| OpenCode | 桌面版 | `opencode.ai` 上的最新版；能连上 GitHub 时，还会和 GitHub 上公布的 SHA-256 比对 | Windows：只为当前用户安装（`%LOCALAPPDATA%\Programs\ai.opencode.desktop`，带开始菜单快捷方式）；macOS：`/Applications`（失败时装到 `~/Applications`） |
+
+- Codex 的**安装**会让你选装哪一种：
 
 - 下载进度显示在状态页上。安装失败时，原因会显示在那里（以及设置页的**客户端**卡片上），在线路图里点该客户端可以重试。
 
@@ -90,11 +92,11 @@
 
 ## 默认模型
 
-在状态页或托盘菜单里选择。列表分两组：**系列最新版**（例如“最新 Opus（当前 Claude Opus 5.5）”，会跟随新版本）和**全部模型**。它是 OpenCode 的默认模型，也是新开的 Claude Code 会话的默认模型（会话里仍可用 `/model` 切换）；已登录的 Claude Code 保持它自己的默认模型（见 [Claude Code 已登录时](#claude-code-已登录时)）。选“最新 Opus”时，应用让 Claude Code 的 `model` 保持开启路由前的值（如果原来没有设置，Claude Code 用它自己的默认 Opus，经映射后走 Tachyon 上的最新 Opus）。客户端发来的模型名什么都匹配不上时，也用默认模型（见模型映射）。
+在状态页或托盘菜单里选择。列表分两组：**系列最新版**（例如“最新 Opus（当前 Claude Opus 5.5）”，会跟随新版本）和**全部模型**。它是 OpenCode 的默认模型，也是新开的 Claude Code 和 Codex 会话的默认模型（会话里仍可用 `/model` 切换）；已登录的 Claude Code 和 Codex 保持它们自己的默认模型（见 [Claude Code 已登录时](#claude-code-已登录时)和 [Codex](#codex)）。选“最新 Opus”时，应用让 Claude Code 的 `model` 保持开启路由前的值（如果原来没有设置，Claude Code 用它自己的默认 Opus，经映射后走 Tachyon 上的最新 Opus）。客户端发来的模型名什么都匹配不上时，也用默认模型（见模型映射）。
 
 ## 默认 Effort
 
-在状态页的**默认模型**卡片里选择（默认 `HIGH`）。Claude Code 路由期间且没有登录时，它是新开的 Claude Code 会话的默认档位：应用把它写进 `effortLevel`，会话里仍可用 `/effort` 修改。Claude Code 最多只记住 `xhigh`，所以 `MAX` 会写成 `xhigh`；要用 `max`，请在会话里用 `/effort` 选。客户端没有指定 effort 时，代理也用它（见Effort 映射）。默认模型不支持的档位显示得淡一些（鼠标悬停可以看到原因）；仍然可以选，因为默认 Effort 对所有模型都生效，发给不支持这个档位的模型的请求会改用它支持的最接近的档位。切换默认模型时，如果新模型不支持当前的默认 Effort，应用会把默认 Effort 改成新模型支持的最接近的档位，并保持下去。路由期间用 `/effort` 设置的档位，关掉路由后仍会保留。
+在状态页的**默认模型**卡片里选择（默认 `HIGH`）。Claude Code 路由期间且没有登录时，它是新开的 Claude Code 会话的默认档位：应用把它写进 `effortLevel`，会话里仍可用 `/effort` 修改。Claude Code 最多只记住 `xhigh`，所以 `MAX` 会写成 `xhigh`；要用 `max`，请在会话里用 `/effort` 选。Codex 也一样：路由期间且没有登录时，新会话从这个档位开始（`model_reasoning_effort`），用 `/model` 修改。客户端没有指定 effort 时，代理也用它（见Effort 映射）。默认模型不支持的档位显示得淡一些（鼠标悬停可以看到原因）；仍然可以选，因为默认 Effort 对所有模型都生效，发给不支持这个档位的模型的请求会改用它支持的最接近的档位。切换默认模型时，如果新模型不支持当前的默认 Effort，应用会把默认 Effort 改成新模型支持的最接近的档位，并保持下去。路由期间用 `/effort` 设置的档位，关掉路由后仍会保留。
 
 ## 在 Claude Code 里选模型
 
@@ -104,6 +106,18 @@ Claude Code 路由期间，它的 `/model` 只列出 **Default 和 Tachyon 的�
 - Claude 的行由 Claude Code 自己识别（effort 档位和 thinking 与对应的 Claude 模型一样）。GPT、Gemini 等行按 Claude Opus 4.6 的 effort 档位显示：`/effort`（或 `/model` 里的 ←/→）可选 low、medium、high 和 max，应用再取整到模型实际支持的档位。没有 xhigh。在你为某一行选择 effort 之前，它使用应用写进 `effortLevel` 的默认 Effort。有了 `[1m]`，应用才能把这些行的压缩窗口设得比 200K 大（见上下文长度）。
 - 列表每 10 分钟随 Tachyon 同步一次，Claude Code 会自己重新读取设置文件。
 - 也可以直接指定模型：`claude --model tachyon/gpt-6-luna[1m]`、`claude --model gemini-4-argon:max`、`opencode -m tachyon/CLAUDE_OPUS_5_5#max`。（GPT 和 Gemini 请保留 `[1m]`：见上下文长度。）
+
+## 在 Codex 里选模型
+
+Codex 路由期间，它的模型列表里有 Tachyon 的聊天模型：Codex 没有登录时只有这些，已登录时排在它自己的模型后面（见 [Codex](#codex)）。
+
+命令行版里输入 `/model`，先选模型，再选 Effort：
+
+桌面版里点输入框下面的模型名，再点弹出框里的模型名（框里的滑块是 Effort）：
+
+- 选中的模型会成为 Codex 的默认模型，直到关掉路由或退出应用。
+- **桌面版要你登录？** 说明它是在 Codex 路由之前打开的：打开 Codex 的开关，退出桌面版再重新打开，就不需要登录了。
+- 桌面版第一次启动时会问几个简单的问题，并提议导入 Claude Code 的设置和对话，两样都可以跳过。
 
 ## 在 OpenCode 里选模型
 

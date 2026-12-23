@@ -188,6 +188,27 @@ fn opencode_desktop_from_its_uninstall_entry() {
 }
 
 #[test]
+fn opencode_desktop_with_a_silent_uninstaller_of_its_own() {
+    let s = Scratch::new();
+    let folder = s.places.local_app_data.as_ref().unwrap().join("Programs").join("ai.opencode.desktop");
+    s.put(&folder.join("opencode-desktop.exe"), "");
+    let program = folder.join("opencode-desktop.exe").display().to_string();
+    let quiet = format!("\"{program}\" --uninstall --quiet");
+    let entry = UninstallEntry {
+        key: "HKCU|64|ai.opencode.desktop".into(),
+        name: "OpenCode".into(),
+        version: Some("2.6.7".into()),
+        location: Some(folder.display().to_string()),
+        uninstall: Some(format!("\"{program}\" --uninstall")),
+        quiet_uninstall: Some(quiet.clone()),
+    };
+    let found = detect_with(Client::Opencode, &s.places, &[entry]);
+    assert_eq!(kinds(&found), [Kind::Desktop]);
+    assert_eq!(found[0].version.as_deref(), Some("2.6.7"));
+    assert_eq!(found[0].uninstaller, Some(quiet));
+}
+
+#[test]
 fn opencode_app_bundle() {
     let s = Scratch::new();
     let app = s.root.join("Applications").join("OpenCode.app");

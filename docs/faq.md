@@ -43,7 +43,7 @@ The app is not logged in to Tachyon, and requests from Claude Code, Codex and Op
 
 The app is running, but no client goes through it.
 
-- **Routing off**: the Claude Code, Codex and OpenCode switches are both off, or the client whose switch is on is not installed. Turn a switch on in the **Routing** card of the status page (a client that is not installed has an **Install** button).
+- **Routing off**: the Claude Code, Codex and OpenCode switches are all off, or the client whose switch is on is not installed. Turn a switch on in the **Routing** card of the status page (a client that is not installed has an **Install** button).
 - **Routing paused**: the master switch at the top right of the **Routing** card is off. Turn it on: the clients whose switches were on are routed again.
 
 - When a banner at the top says another Tachyon proxy holds the port, the app starts as usual but does not route: quit that other proxy first.
@@ -66,6 +66,12 @@ Look at the Claude Code row on the **Status** page. If it says that it is waitin
 - Make sure the Claude Code switch is on and the top right says **Running**, then open a new session.
 - The list needs Claude Code v2.1.257 or later.
 - The list follows Tachyon every 10 minutes; models marked unusable in the model data are not listed.
+
+### Codex does not list Tachyon's models
+
+- Make sure the Codex switch is on and the top right says **Running**.
+- A Codex that was already open lists them only after a restart: quit the desktop app or the editor and start it again, or run `codex` in a new terminal window.
+- When the Codex row on the **Status** page names a Codex that cannot read the model list, update that one: Codex 0.142 or later is recommended (see [Codex](clients.md#codex)).
 
 ### OpenCode's model list does not show Tachyon's models
 

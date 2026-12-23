@@ -276,10 +276,9 @@ pub(super) fn describe(record: Option<&Value>, language: &str) -> String {
     let empty = json!({});
     let record = record.unwrap_or(&empty);
     let mut parts = vec!["Tachyon".to_string()];
-    let price = &record["pricePerThousandTokens"];
     if truthy(&record["isFree"]) {
         parts.push(i18n::t("model.free", Some(language), &[]));
-    } else if let Some(price) = price.as_f64() {
+    } else if let Some(price) = crate::catalog::price(record) {
         parts.push(i18n::t("model.price", Some(language), &[("price", &price_text(price))]));
     }
     if truthy(&record["isAcceptingImageInput"]) {

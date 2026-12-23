@@ -5,7 +5,7 @@ use tauri::{AppHandle, Manager};
 
 use crate::app::{App, Measured};
 use crate::catalog::data::{self, Capacity};
-use crate::catalog::{display_name, window_for};
+use crate::catalog::{display_name, price as price_of, window_for};
 use crate::measure;
 
 /// A model's capacity in the settings (CapacityRow in src/api.ts).
@@ -50,7 +50,7 @@ pub async fn capacities(app: AppHandle) -> Capacities {
         .map(|id| {
             let record = info.get(&id);
             let free = record.is_some_and(|r| r["isFree"].as_bool().unwrap_or(false));
-            let price = record.and_then(|r| r["pricePerThousandTokens"].as_f64());
+            let price = record.and_then(price_of);
             let capacity = catalog.capacity(&id);
             let (usual, most) = measure::estimate_tokens(&id, capacity.bytes);
             let estimate = if free { Some((0.0, 0.0)) } else { price.map(|p| (usual / 1000.0 * p, most / 1000.0 * p)) };

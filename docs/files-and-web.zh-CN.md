@@ -21,15 +21,16 @@
 
 ## 联网：搜索和读取网页
 
-直接提要求即可，例如“查一下 GitHub 上 xxx 的源码”或“xxx 的最新版本是多少”。要不要联网、用哪个工具，和其他工具一样由模型决定，客户端也照常请求权限。联网用的是**客户端自己的联网工具**：
+直接提要求即可，例如“查一下 GitHub 上 xxx 的源码”或“xxx 的最新版本是多少”。要不要联网、用哪个工具，和其他工具一样由模型决定，客户端也照常请求权限。联网用的是**客户端自己的联网工具**（Codex 例外，用的是 Tachyon 的网页搜索）：
 
 | 工具 | 在哪执行 | 说明 |
 |---|---|---|
 | Claude Code `WebFetch`、OpenCode `webfetch` | 你的电脑 | 直接从你的电脑抓取网页，所以公司内网页面也能访问。Claude Code 的 WebFetch 会再用 Haiku 把网页摘要一遍（经过本应用，免费），所以内容不保证逐字一致。要准确查看源码，请让模型通过 Bash 用 `curl` 或 `gh`。电脑需要代理才能访问外网时，见[在公司代理后面](company-proxy.zh-CN.md) |
 | Claude Code `WebSearch` | Tachyon | WebSearch 会再向本应用发一个请求，由应用交给 Tachyon 的网页搜索（`web_explore`），并按 Anthropic 的格式返回答案和来源链接 |
+| Codex 的网页搜索 | Tachyon | 由 Tachyon 的网页搜索在同一个对话里完成，不会多发请求 |
 | OpenCode `websearch` | 你的电脑 → Exa | OpenCode 自带的搜索服务，不经过本应用 |
 
-- Tachyon 的模型怎么读取附件（`read_media`）、怎么用上客户端的联网工具（Tachyon 自己的提示词说网页搜索已关闭，它的原生搜索也保持关闭），都由应用处理，你不用做任何事。
+- Tachyon 的模型怎么读取附件（`read_media`）、怎么用上客户端的联网工具（Tachyon 自己的提示词说网页搜索已关闭，除了 Codex 的网页搜索，它的原生搜索也保持关闭），都由应用处理，你不用做任何事。
 - Claude Code 的 WebSearch 和 WebFetch 是延迟加载的工具，所以模型会先调用 `ToolSearch` 加载它们。这是正常现象。
 - 经 Tachyon 搜索的请求，在请求日志的详情里能看到它用了几个网页来源（**网页来源数**）。
 

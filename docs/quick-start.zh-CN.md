@@ -2,7 +2,7 @@
 
 [English](quick-start.md) | [日本語](quick-start.ja.md) | 中文 · [返回 README](../README.zh-CN.md)
 
-从安装到在 Claude Code、Codex 或 OpenCode 里用上 Tachyon 的模型，一共六步，大约 5 分钟。三个客户端用哪个都行，也可以都用；下面每一步放的是 Claude Code 和 OpenCode 的画面，[Codex](clients.zh-CN.md#codex) 用法相同。截图是 Windows 11 上的深色界面；应用跟随系统的深浅色，macOS 上的不同之处用文字说明。
+从安装到在 Claude Code、Codex 或 OpenCode 里用上 Tachyon 的模型，一共六步，大约 5 分钟。三个客户端用哪个都行，也可以都用；下面每一步都放了各自的画面。截图是 Windows 11 上的深色界面；应用跟随系统的深浅色，macOS 上的不同之处用文字说明。
 
 ## 1. 安装
 
@@ -39,15 +39,17 @@
 
 **Claude Code**：打开一个新的终端窗口，运行 `claude`。
 
-**Codex**：在新的终端窗口里运行 `codex`，或者重新启动桌面版、编辑器。`/model`（桌面版是输入框下面的模型名）里会列出 Tachyon 的模型；Codex 已登录时的样子见 [Codex](clients.zh-CN.md#codex)。
+**Codex**：在新的终端窗口里运行 `codex`，或者重新启动桌面版、编辑器。不需要 OpenAI 账号；Codex 已登录时见 [Codex](clients.zh-CN.md#codex)。
 
-**OpenCode**：打开 OpenCode（桌面版从开始菜单或桌面快捷方式打开；命令行版在终端里运行 `opencode`）。输入框下面显示的 **Tachyon / …** 就是当前的模型。
+**OpenCode**：打开 OpenCode（桌面版从开始菜单打开；命令行版在终端里运行 `opencode`）。输入框下面显示的 **Tachyon / …** 就是当前的模型。
 
 ## 5. 选模型
 
 不选也可以：默认用状态页**默认模型**卡片里选的模型（见[默认模型](clients.zh-CN.md#默认模型)）。
 
 **Claude Code**：输入 `/model`，列表里是 Tachyon 的聊天模型，说明里写着价格和是否支持图片。（Claude Code 已登录时，它自己的模型也留在列表里，Tachyon 的模型加在其中：见 [Claude Code 已登录时](clients.zh-CN.md#claude-code-已登录时)。）用上下键选择，左右键调整 effort 档位。
+
+**Codex**：命令行版里输入 `/model`。桌面版里点输入框下面的模型名，再点弹出框里的模型名（见[在 Codex 里选模型](clients.zh-CN.md#在-codex-里选模型)）。
 
 **OpenCode**：点输入框下面的模型名打开模型列表，在搜索框里输入 `Tachyon`，就能看到应用提供的模型（名字后面带 **(Tachyon)**）。列表里 OpenCode 自带的其他模型不经过本应用。
 
@@ -56,6 +58,8 @@
 和平时一样用就行。让模型读文件、看图片、联网搜索都可以（见[文件、联网和回答语言](files-and-web.zh-CN.md)）。
 
 **Claude Code**：
+
+**Codex**（命令行版和桌面版）：
 
 **OpenCode**：
 

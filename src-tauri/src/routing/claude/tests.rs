@@ -5,6 +5,15 @@ use crate::routing::test_support::*;
 use crate::routing::{Client, ClaudeOwn, Force};
 
 #[test]
+fn a_paid_model_shows_what_its_output_costs() {
+    let now = json!({"isFree": false, "pricing": {"inputCreditPerThousandTokens": 0.5, "outputCreditPerThousandTokens": 2.0}});
+    assert_eq!(describe(Some(&now), "en"), "Tachyon · 2 yen/1K tokens");
+    let before = json!({"isFree": false, "pricePerThousandTokens": 3});
+    assert_eq!(describe(Some(&before), "en"), "Tachyon · 3 yen/1K tokens");
+    assert_eq!(describe(Some(&json!({"isFree": false})), "en"), "Tachyon");
+}
+
+#[test]
 fn claude_picker_lists_every_tachyon_model() {
     let s = Scratch::new();
     let mut t = target(&["CLAUDE_OPUS_5_5", "GPT_6_LUNA"]);
@@ -12,11 +21,11 @@ fn claude_picker_lists_every_tachyon_model() {
     t.info = HashMap::from([
         (
             "CLAUDE_OPUS_5_5".to_string(),
-            json!({"isFree": false, "pricePerThousandTokens": 4, "isAcceptingImageInput": true}),
+            json!({"isFree": false, "pricing": {"inputCreditPerThousandTokens": 1.0, "cachedInputCreditPerThousandTokens": 0.05, "outputCreditPerThousandTokens": 4.0}, "isAcceptingImageInput": true}),
         ),
         (
             "GPT_6_LUNA".to_string(),
-            json!({"isFree": true, "pricePerThousandTokens": 0, "isAcceptingImageInput": true}),
+            json!({"isFree": true, "pricing": {"outputCreditPerThousandTokens": 0.0}, "isAcceptingImageInput": true}),
         ),
     ]);
     s.router.apply(Client::ClaudeCode, &t).unwrap();

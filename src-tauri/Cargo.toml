@@ -1,6 +1,6 @@
 [package]
 name = "tachyon-to-api"
-version = "1.4.0"
+version = "1.4.1"
 description = "Tachyon GenAI → Anthropic Messages API proxy (desktop app)"
 authors = ["FYellow123"]
 edition = "2024"
