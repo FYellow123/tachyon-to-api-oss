@@ -84,7 +84,8 @@ async fn collect(app: &AppHandle) {
 }
 
 /// Where the clients write their logs (2026-11-12: Claude Code 2.1.322, OpenCode 2.2.7; 2026-12-22:
-/// Codex 0.179 on Windows; the macOS places are not checked).
+/// Codex 0.179 on Windows; 2026-12-24: the folder of the OpenCode 2.6.7 desktop app on macOS, the
+/// other macOS places are not checked).
 /// - Claude Code: `debug/<session>.txt` (written only by `claude --debug`), the sessions'
 ///   transcripts in `projects/<folder>/<session>.jsonl`, and its MCP servers' logs in
 ///   `<cache>/claude-cli-nodejs/<folder>/mcp-logs-<server>/`.
@@ -102,15 +103,31 @@ fn client_logs(places: &Places) -> Vec<Source> {
     ];
     let library = places.home.join("Library");
     let (cache, desktop) = if cfg!(target_os = "macos") {
-        (Some(library.join("Caches")), Some(library.join("Logs").join("ai.opencode.desktop")))
+        // The desktop app's folder since 2.6, and the one before.
+        let logs = library.join("Logs");
+        (Some(library.join("Caches")), vec![logs.join("opencode-rune.stable"), logs.join("ai.opencode.desktop")])
     } else {
-        (places.local_app_data.clone(), places.app_data.as_ref().map(|roaming| roaming.join("ai.opencode.desktop").join("logs")))
+        let logs = places.app_data.as_ref().map(|roaming| roaming.join("ai.opencode.desktop").join("logs"));
+        (places.local_app_data.clone(), logs.into_iter().collect())
     };
     if let Some(cache) = cache {
         found.push(Source { from: cache.join("claude-cli-nodejs"), to: "claude-code/mcp-logs", below: Some("mcp-logs-") });
     }
-    if let Some(desktop) = desktop {
+    for desktop in desktop {
         found.push(Source { from: desktop, to: "opencode/desktop-logs", below: None });
     }
     found
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_opencode_desktop_apps_logs_by_its_new_name_and_the_old_one() {
+        let places = Places::under(std::path::Path::new("/tta"));
+        let logs = places.home.join("Library").join("Logs");
+        let desktop: Vec<_> = client_logs(&places).into_iter().filter(|s| s.to == "opencode/desktop-logs").map(|s| s.from).collect();
+        assert_eq!(desktop, [logs.join("opencode-rune.stable"), logs.join("ai.opencode.desktop")]);
+    }
 }

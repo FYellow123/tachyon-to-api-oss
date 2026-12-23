@@ -115,6 +115,15 @@ pub fn data_paths(client: Client, places: &Places) -> Vec<PathBuf> {
                 for sub in ["Application Support", "Caches", "Logs"] {
                     paths.push(library.join(sub).join("ai.opencode.desktop"));
                 }
+                // Its names since 2.6 (2.6.7 on 2026-12-24): its database and CLI, its browser engine.
+                for (sub, name) in [
+                    ("Application Support", "rune-opencode.stable"),
+                    ("Application Support", "co.anomaly.opencode"),
+                    ("Caches", "rune-opencode.stable"),
+                    ("Logs", "opencode-rune.stable"),
+                ] {
+                    paths.push(library.join(sub).join(name));
+                }
             }
             paths
         }

@@ -238,6 +238,26 @@ fn data_to_delete() {
     assert_eq!(data_paths(Client::ClaudeCode, &places), [places.claude_dir.clone()]);
 }
 
+#[cfg(target_os = "macos")]
+#[test]
+fn opencode_desktop_data_by_its_new_names_and_the_old_one() {
+    let s = Scratch::new();
+    let library = s.places.home.join("Library");
+    let support = library.join("Application Support");
+    let folders = [
+        support.join("ai.opencode.desktop"),
+        support.join("rune-opencode.stable"),
+        support.join("co.anomaly.opencode"),
+        library.join("Caches").join("rune-opencode.stable"),
+        library.join("Logs").join("opencode-rune.stable"),
+    ];
+    for folder in &folders {
+        std::fs::create_dir_all(folder).unwrap();
+    }
+    std::fs::create_dir_all(support.join("another.app")).unwrap();
+    assert_eq!(data_paths(Client::Opencode, &s.places), folders);
+}
+
 #[test]
 fn programs_of_command_lines() {
     assert_eq!(program_of(r#""C:\A B\Uninstall OpenCode.exe" /currentuser /S"#).as_deref(), Some(r"C:\A B\Uninstall OpenCode.exe"));
