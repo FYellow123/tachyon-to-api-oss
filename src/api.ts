@@ -21,9 +21,9 @@ export const SERVICES: ServiceId[] = ["confluence", "jira", "bitbucket", "backlo
 export type LinkId = ServiceId | "sharepoint";
 /// In the order the status page shows them: the first two in its first row, the others below.
 export const LINKS: LinkId[] = ["sharepoint", "backlog", "confluence", "jira", "bitbucket"];
-/// What the MCP search asks: those, and the company file server (searched by file name; nothing
-/// to connect, the user's own account reads it).
-export type SourceId = LinkId | "smb";
+/// What the MCP search asks: those, the company file server (searched by file name; nothing
+/// to connect, the user's own account reads it), and the messages the Teams app keeps on this computer.
+export type SourceId = LinkId | "smb" | "teams";
 export type Effort = "LIGHT" | "MEDIUM" | "HIGH" | "VERY_HIGH" | "MAX";
 export const EFFORTS: Effort[] = ["LIGHT", "MEDIUM", "HIGH", "VERY_HIGH", "MAX"];
 
@@ -96,6 +96,8 @@ export const NOTICE_KEYS = {
   mcp_failed: ["client", "error"], // could not change the client's config for the MCP server
   smb_on: ["server"], // the file server is searched (its box in the diagram was clicked)
   smb_off: ["server"],
+  teams_on: [], // the Teams messages on this computer are searched (their box in the diagram was clicked)
+  teams_off: [],
   smb_indexed: ["files"], // the index of the file server's file names was made (anew): files in it
 } as const;
 export type NoticeKey = keyof typeof NOTICE_KEYS;
@@ -235,13 +237,39 @@ export type SmbStatus = {
   total: number; // about how many there are (what the index before held); 0: not known (the first index)
 };
 
-/// Confluence / Jira / Bitbucket / Backlog / SharePoint, the file server, and the MCP server (/mcp) that searches them.
+/// The messages the Teams app keeps on this computer.
+export type TeamsStatus = {
+  enabled: boolean; // the user's switch ([knowledge.teams] enabled): a click on its box in the diagram
+  found: boolean; // the Teams app has data on this computer
+  chats: number | null; // chats there are; null: not read yet
+  excluded: number; // those of them the user left out
+};
+
+/// A chat, channel or meeting the Teams app keeps messages of.
+export type TeamsChat = {
+  id: string;
+  name: string; // "Team > Channel", the chat's name, or who it is with; empty: it has none
+  kind: "channel" | "group" | "meeting" | "one_to_one";
+  team: { id: string; name: string; channel: string } | null; // of a channel; channel empty: the team's first one ("General")
+  last: number; // when its last message was written, ms since 1970
+};
+
+/// `excluded`: what is left out, by level: chats (their id), teams (their id, "team:…") and kinds
+/// ("kind:one_to_one"). A team's or kind's own word counts for the chats that come later.
+export type TeamsList = { chats: TeamsChat[]; excluded: string[] };
+
+/// A level to leave out or take back in; `above`: the levels it is in, the nearest first; `below`:
+/// those in it, which follow it.
+export type TeamsChoice = { level: string; above: string[]; below: string[] };
+
+/// Confluence / Jira / Bitbucket / Backlog / SharePoint, the file server, Teams, and the MCP server (/mcp) that searches them.
 export type KnowledgeStatus = {
   mcp: boolean; // the switch ([knowledge] mcp): registered in the user configs of the installed ones of `clients` while on
   clients: Record<McpClientId, boolean>; // each one's own switch under it ([knowledge.clients]): a click on its box in the diagram
   kiro: boolean; // Kiro (the IDE or the CLI) is installed; the others: Status.clients
   registered: McpClientId[]; // the ones whose config has the MCP server now
   smb: SmbStatus;
+  teams: TeamsStatus;
   revision: number; // bumped when the app changes [knowledge] itself (a connect, the switch): reload the settings
 } & Record<LinkId, Link>;
 
@@ -379,12 +407,14 @@ export type Settings = {
   routing: { enabled: boolean } & Record<ClientId, boolean>;
   /// Tokens are kept in plain text in config.toml. token_id: a token the app created (revoked at
   /// the next connect); empty for a token typed in. `mcp` is changed by setKnowledgeMcp only,
-  /// `clients` by setKnowledgeMcpClient, `smb.enabled` by setKnowledgeSmb. `sharepoint.connected`
+  /// `clients` by setKnowledgeMcpClient, `smb.enabled` by setKnowledgeSmb, `teams` by setKnowledgeTeams and
+  /// chooseKnowledgeTeams. `sharepoint.connected`
   /// is set by a connect; saving the settings can only clear it (disconnect).
   knowledge: {
     mcp: boolean;
     clients: Record<McpClientId, boolean>;
     smb: { enabled: boolean; server: string };
+    teams: { enabled: boolean; excluded: string[]; included: string[] };
     sharepoint: { url: string; connected: boolean };
   } & Record<ServiceId, { url: string; token: string; token_id: string }>;
 };
@@ -455,6 +485,12 @@ export const api = {
   setTrace: (enabled: boolean) => invoke<Status>("set_trace", { enabled }),
   /// The file server's switch: search it with the others (while the MCP switch is on), or not.
   setKnowledgeSmb: (enabled: boolean) => invoke<Status>("set_knowledge_smb", { enabled }),
+  /// The Teams messages' switch: search them with the others (while the MCP switch is on), or not.
+  setKnowledgeTeams: (enabled: boolean) => invoke<Status>("set_knowledge_teams", { enabled }),
+  /// Every chat there is, the ones used last first: as last read (at once), or as they are now.
+  knowledgeTeamsChats: (fresh: boolean) => invoke<TeamsList>("knowledge_teams_chats", { fresh }),
+  /// Leave chats, teams or whole kinds of chats out of the search, or take them back in.
+  chooseKnowledgeTeams: (choices: TeamsChoice[], excluded: boolean) => invoke<Status>("choose_knowledge_teams", { choices, excluded }),
   /// Same as the tray's quit: the second call interrupts the requests still running.
   quit: () => invoke<void>("quit"),
 };

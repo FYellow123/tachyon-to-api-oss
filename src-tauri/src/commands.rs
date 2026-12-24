@@ -7,7 +7,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_opener::OpenerExt;
 
-use crate::knowledge::Linked;
+use crate::knowledge::{ChatList, Choice, Linked};
 use crate::config::Config;
 use crate::requests::{find_dumps, Record};
 use crate::routing::{Client, McpClient};
@@ -203,6 +203,28 @@ pub async fn set_knowledge_mcp_client(app: AppHandle, client: McpClient, enabled
 #[tauri::command]
 pub async fn set_knowledge_smb(app: AppHandle, enabled: bool) -> Result<Status, Problem> {
     crate::app::set_smb(&app, enabled).await?;
+    Ok(current(&app))
+}
+
+/// The switch of the Teams messages (a click on their box in the diagram): search them with the
+/// others, or not.
+#[tauri::command]
+pub async fn set_knowledge_teams(app: AppHandle, enabled: bool) -> Result<Status, Problem> {
+    crate::app::set_teams(&app, enabled).await?;
+    Ok(current(&app))
+}
+
+/// The chats, channels and meetings the Teams app keeps messages of, the ones used last first: as
+/// last read (at once, when they were), or `fresh`.
+#[tauri::command]
+pub async fn knowledge_teams_chats(app: AppHandle, fresh: bool) -> Result<ChatList, Problem> {
+    crate::app::teams_chats(&app, fresh).await
+}
+
+/// Leave Teams chats, teams or whole kinds of chats out of the search, or take them back in.
+#[tauri::command]
+pub async fn choose_knowledge_teams(app: AppHandle, choices: Vec<Choice>, excluded: bool) -> Result<Status, Problem> {
+    crate::app::choose_teams(&app, choices, excluded).await?;
     Ok(current(&app))
 }
 

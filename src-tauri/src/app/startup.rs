@@ -14,6 +14,7 @@ use tokio_util::sync::CancellationToken;
 use super::account::{login_and_prepare, tachyon_settings, webview_login};
 use super::knowledge::{knowledge_loop, recheck_links, retry_loop, sharepoint_renewal};
 use super::smb::recheck_smb;
+use super::teams::{check_teams, read_teams_at_start};
 use super::clients::{clients_loop, found};
 use super::model_data::{catalog_loop, load_catalog};
 use super::opencode::opencode_loop;
@@ -100,6 +101,7 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
                     Source::Service(service) => recheck_links(&handle, &[service.into()]).await,
                     Source::SharePoint => recheck_links(&handle, &[Linked::SharePoint]).await,
                     Source::Smb => recheck_smb(&handle).await,
+                    Source::Teams => check_teams(&handle),
                 }
             });
         }
@@ -120,6 +122,7 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
         status.login = LoginState::LoggedOut;
     }
     status.knowledge.smb.server.clone_from(&cfg.knowledge.smb.server);
+    status.knowledge.teams.found = proxy.teams.found();
     let places = Places::for_user();
     for (client, found) in found(places.as_ref()) {
         status.clients.get_mut(client).found = found;
@@ -358,6 +361,7 @@ async fn startup(app: AppHandle) {
     // The company search tokens and the MCP registration (at the address just bound) need no login.
     tauri::async_runtime::spawn(knowledge_loop(app.clone()));
     tauri::async_runtime::spawn(retry_loop(app.clone()));
+    tauri::async_runtime::spawn(read_teams_at_start(app.clone()));
 
     login_and_prepare(&app, &state.proxy.tachyon()).await;
 

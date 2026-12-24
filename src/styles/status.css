@@ -216,9 +216,12 @@
   font-weight: 400;
   color: var(--mantine-color-dimmed);
 }
-/* A narrow window: six boxes in a row still show their names whole. */
+/* A narrow window: seven boxes in a row still show their names whole. */
 .tta-mcp[data-tight] .tta-mcp-node { padding: 0 3px; font-size: 11px; }
 .tta-mcp[data-tight] .tta-mcp-state { gap: 4px; font-size: 10.5px; }
+.tta-mcp[data-tight="more"] .tta-mcp-node { padding: 0 1px; }
+.tta-mcp[data-tight="more"] .tta-mcp-name { font-size: 10px; letter-spacing: -0.01em; }
+.tta-mcp[data-tight="more"] .tta-mcp-state { gap: 3px; font-size: 10px; }
 /* A system that needs connecting (no token: dashed; a rejected one: red) is the button that
    connects it; the file server's box is its switch, and so is a client's (not installed, it is
    dashed and no button; paused by the MCP switch, it is the disabled button's half strength). */
@@ -241,7 +244,60 @@ button.tta-mcp-node:disabled { cursor: default; opacity: 0.55; }
 
 /* The file server's line under the diagram; the bar under it is only there while the index is
    made (a Reveal). */
-/* The file server's line: at the right edge, under its box. */
+/* Under the diagram: the line of Teams at the left edge, the file server's at the right, under its box. */
+.tta-mcp-lines {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.tta-mcp-lines > :last-child { flex: 1; min-width: 0; }
+.tta-teams-line { padding-top: 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* The list of the Teams chats: a box, a name, and at the right a count or a day. */
+.tta-teams-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 0 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.tta-teams-row:hover { background: color-mix(in srgb, var(--mantine-color-text) 6%, transparent); }
+.tta-teams-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 34px;
+}
+.tta-teams-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tta-teams-note {
+  flex-shrink: 0;
+  color: var(--mantine-color-dimmed);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.tta-teams-arrow {
+  width: 7px;
+  height: 7px;
+  margin: 0 3px 0 0;
+  border: solid var(--mantine-color-dimmed);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+  transition: transform 0.35s var(--tta-ease);
+}
+.tta-teams-arrow[data-open] { transform: rotate(45deg); }
+/* What is in a group stands under its name. */
+.tta-teams-below { padding: 0 0 6px 28px; }
+.tta-teams-more { padding: 6px 8px; }
 .tta-smb-line {
   padding-top: 8px;
   text-align: right;

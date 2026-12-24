@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::catalog::ModelAlias;
 use crate::routing::Client;
 
-pub use knowledge::{Knowledge, McpClients, SharePoint, Smb, SourceSettings};
+pub use knowledge::{Knowledge, McpClients, SharePoint, Smb, SourceSettings, Teams};
 
 /// The default model: the newest Sonnet.
 pub const DEFAULT_MODEL: &str = "latest:CLAUDE_SONNET";

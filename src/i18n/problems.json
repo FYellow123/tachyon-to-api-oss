@@ -150,6 +150,7 @@
     "smb.unsupported": {"en": "the file server is searched on Windows and macOS only", "ja": "ファイルサーバーの検索は Windows と macOS だけです", "zh": "只有 Windows 和 macOS 能搜索文件服务器"},
     "smb.check_failed": {"en": "the check failed", "ja": "確認に失敗しました", "zh": "检查失败"},
     "smb.timeout": {"en": "{server} did not answer within {seconds} seconds", "ja": "{server} が {seconds} 秒以内に応答しませんでした", "zh": "{server} 在 {seconds} 秒内没有响应"},
+    "teams.unreadable": {"en": "cannot read the Teams messages on this computer", "ja": "このパソコンの Teams のメッセージを読み取れません", "zh": "无法读取这台电脑上的 Teams 消息"},
     "knowledge.window_open": {"en": "a login window is open already", "ja": "ログインウィンドウがすでに開いています", "zh": "登录窗口已经打开了"},
     "knowledge.bad_address": {"en": "bad {service} address {url}", "ja": "{service} のアドレスが正しくありません：{url}", "zh": "{service} 的地址不正确：{url}"}
   },

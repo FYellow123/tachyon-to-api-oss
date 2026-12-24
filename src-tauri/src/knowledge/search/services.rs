@@ -133,7 +133,7 @@ fn strip_tags(text: &str) -> String {
 }
 
 /// HTML character references: numeric ones and the named ones excerpts use (`&hellip;` …).
-pub(super) fn unescape_html(text: &str) -> String {
+pub(in crate::knowledge) fn unescape_html(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(start) = rest.find('&') {

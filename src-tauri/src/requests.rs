@@ -86,7 +86,7 @@ pub struct McpCall {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SystemCall {
-    /// knowledge::Source::id: "confluence", "jira", "bitbucket", "backlog" or "smb".
+    /// knowledge::Source::id: "confluence", "jira", "bitbucket", "backlog", "sharepoint", "smb" or "teams".
     pub system: String,
     /// Ended with an error, or given up.
     pub failed: bool,

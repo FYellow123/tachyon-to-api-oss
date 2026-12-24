@@ -113,6 +113,7 @@ fn keep_own(new: &mut Config, current: &Config) {
     new.knowledge.mcp = current.knowledge.mcp;
     new.knowledge.clients = current.knowledge.clients; // their boxes in the diagram switch them
     new.knowledge.smb.enabled = current.knowledge.smb.enabled; // its box in the diagram switches it
+    new.knowledge.teams = current.knowledge.teams.clone(); // so do its box and its list of chats
     // A connect switches SharePoint on; the settings page can only disconnect it.
     new.knowledge.sharepoint.connected &= current.knowledge.sharepoint.connected;
     new.models.default.clone_from(&current.models.default);

@@ -84,9 +84,10 @@ async fn all_three_are_searched_and_listed_with_ids() {
         backlog: service(&format!("{base}/backlog"), ""),
         sharepoint: config::SharePoint::default(),
         smb: config::Smb::default(),
+        teams: config::Teams::default(),
     };
     let files = FileServer::with_shares(None, "fileserver", Vec::new()); // not in the company network
-    let text = search(&cfg, &files, &SharePoint::default(), &args("決済"), &|_, _| {}).await.unwrap();
+    let text = search(&cfg, &files, &SharePoint::default(), &Teams::at(None), &args("決済"), &|_, _| {}).await.unwrap();
     assert!(text.contains("## File server \\\\fileserver\nThe search failed: the file server cannot be reached now"), "{text}");
     assert!(text.contains("## Confluence — 42 result(s), showing 1"), "{text}");
     assert!(text.contains("1. [page] 決済設計 — 開発 · 2026-11-05"), "{text}");
@@ -122,18 +123,24 @@ async fn problems_are_reported_per_system() {
         backlog: service(&format!("{base}/backlog"), ""),
         sharepoint: config::SharePoint::default(),
         smb: config::Smb { enabled: false, ..config::Smb::default() },
+        teams: config::Teams::default(),
     };
     let files = FileServer::new(None);
     let heard = std::sync::Mutex::new(Vec::new());
-    let text = search(&cfg, &files, &SharePoint::default(), &args("x"), &|service, talk| heard.lock().unwrap().push((service, talk))).await.unwrap();
+    let text = search(&cfg, &files, &SharePoint::default(), &Teams::at(None), &args("x"), &|service, talk| heard.lock().unwrap().push((service, talk))).await.unwrap();
     assert!(text.contains("## Confluence\nThe search failed: Confluence answered 400: Could not parse cql"), "{text}");
     assert!(text.contains("## Jira\nThe search failed: the token was not accepted"), "{text}");
     assert!(text.contains("## Bitbucket\nNot connected"), "{text}");
     // The file server is switched off: passed over, and said so only when it is asked for.
     assert!(!text.contains("File server"), "{text}");
     let asked = SearchArgs { sources: Some(vec!["smb".into()]), ..args("x") };
-    let off = search(&cfg, &files, &SharePoint::default(), &asked, &|_, _| panic!("a source that is off is not talked to")).await.unwrap();
+    let off = search(&cfg, &files, &SharePoint::default(), &Teams::at(None), &asked, &|_, _| panic!("a source that is off is not talked to")).await.unwrap();
     assert!(off.starts_with("## File server \\\\fileserver\nSwitched off"), "{off}");
+    // So is Teams, which is off until the user switches it on.
+    assert!(!text.contains("Teams"), "{text}");
+    let asked = SearchArgs { sources: Some(vec!["teams".into()]), ..args("x") };
+    let off = search(&cfg, &files, &SharePoint::default(), &Teams::at(None), &asked, &|_, _| panic!("a source that is off is not talked to")).await.unwrap();
+    assert!(off.starts_with("## Teams messages\nSwitched off"), "{off}");
     // Only the connected systems were talked to, each from start to end; both failed.
     let mut heard = heard.into_inner().unwrap();
     heard.sort_by_key(|(service, talk)| (service.id(), *talk));

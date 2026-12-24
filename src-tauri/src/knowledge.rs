@@ -1,5 +1,5 @@
 //! The company's knowledge: Confluence, Jira and Bitbucket (Atlassian Data Center), Backlog
-//! (backlog.rs), SharePoint (sharepoint.rs) and the file server (smb.rs). Checking a token,
+//! (backlog.rs), SharePoint (sharepoint.rs), the file server (smb.rs) and Teams (teams.rs). Checking a token,
 //! searching and reading for the MCP server (server/mcp.rs), and the tokens the app creates after
 //! the user logs in (tokens.rs). SharePoint has no token: the login session itself is used.
 //!
@@ -15,6 +15,7 @@ mod read;
 mod search;
 mod sharepoint;
 mod smb;
+mod teams;
 mod tokens;
 
 use std::sync::OnceLock;
@@ -31,6 +32,7 @@ pub use read::{read, Asked};
 pub use search::{search, SearchArgs};
 pub use sharepoint::{Renew, SharePoint};
 pub use smb::FileServer;
+pub use teams::{ChatList, Choice, Teams};
 pub use tokens::{discard, revoke_older, token_name, working_token};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -171,22 +173,25 @@ impl<'de> Deserialize<'de> for Linked {
 }
 
 /// What a search asks and a read reads from: one of the services with a token, SharePoint (the
-/// login session), or the file server (which takes the user's own account: no token, no login).
+/// login session), the file server (which takes the user's own account: no token, no login), or the
+/// messages the Teams app keeps on this computer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Source {
     Service(Service),
     SharePoint,
     Smb,
+    Teams,
 }
 
 impl Source {
-    pub const ALL: [Source; 6] = [
+    pub const ALL: [Source; 7] = [
         Source::Service(Service::Confluence),
         Source::Service(Service::Jira),
         Source::Service(Service::Bitbucket),
         Source::Service(Service::Backlog),
         Source::SharePoint,
         Source::Smb,
+        Source::Teams,
     ];
 
     pub fn id(self) -> &'static str {
@@ -194,6 +199,7 @@ impl Source {
             Source::Service(service) => service.id(),
             Source::SharePoint => "sharepoint",
             Source::Smb => "smb",
+            Source::Teams => "teams",
         }
     }
 
@@ -206,6 +212,7 @@ impl Source {
             Source::Service(service) => service.label(),
             Source::SharePoint => "SharePoint",
             Source::Smb => "File server",
+            Source::Teams => "Teams",
         }
     }
 }

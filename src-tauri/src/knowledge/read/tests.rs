@@ -14,6 +14,7 @@ fn cfg(base: &str) -> config::Knowledge {
         backlog: service(&format!("{base}/backlog"), "l"),
         sharepoint: config::SharePoint::default(),
         smb: config::Smb::default(),
+        teams: config::Teams::default(),
     }
 }
 
@@ -27,7 +28,7 @@ async fn read(
     report: Report<'_>,
 ) -> Result<String, String> {
     let asked = Asked { id, offset, original: false };
-    super::read(cfg, files, sharepoint, &Originals::default(), asked, report).await.map(|reading| reading.text)
+    super::read(cfg, files, sharepoint, &Teams::at(None), &Originals::default(), asked, report).await.map(|reading| reading.text)
 }
 
 fn bb(path: &str, at: Option<&str>) -> Target {
@@ -534,7 +535,8 @@ async fn files_without_text_and_files_asked_for_are_handed_over() {
     let sharepoint = SharePoint::default();
     let dir = crate::testing::temp_dir("handed-over");
     let originals = Originals::new(Some(dir.clone()));
-    let get = |id: &'static str, original: bool| super::read(&cfg, &files, &sharepoint, &originals, Asked { id, offset: 0, original }, &|_, _| {});
+    let teams = Teams::at(None);
+    let get = |id: &'static str, original: bool| super::read(&cfg, &files, &sharepoint, &teams, &originals, Asked { id, offset: 0, original }, &|_, _| {});
 
     // A picture has no text: the file itself, with the head the source gives every file.
     let shot = get("bitbucket:TP/pos/shot.png", false).await.unwrap();
@@ -575,7 +577,8 @@ async fn files_without_text_and_files_asked_for_are_handed_over() {
 
     // Nowhere to save: an error as before, and the text whatever is asked for.
     let nowhere = Originals::default();
-    let get = |id: &'static str, original: bool| super::read(&cfg, &files, &sharepoint, &nowhere, Asked { id, offset: 0, original }, &|_, _| {});
+    let teams = Teams::at(None);
+    let get = |id: &'static str, original: bool| super::read(&cfg, &files, &sharepoint, &teams, &nowhere, Asked { id, offset: 0, original }, &|_, _| {});
     std::fs::remove_dir_all(&dir).unwrap(); // the kept notes go with their files
     assert!(get("bitbucket:TP/pos/shot.png", false).await.unwrap_err().contains("not a kind of file that can be read as text"));
     assert_eq!(get("bitbucket:TP/pos/notes.txt", true).await.unwrap(), text);

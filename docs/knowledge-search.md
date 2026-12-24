@@ -1,4 +1,4 @@
-# Company knowledge search (Confluence, Jira, Bitbucket, Backlog, SharePoint, file server)
+# Company knowledge search (Confluence, Jira, Bitbucket, Backlog, SharePoint, file server, Teams)
 
 English | [日本語](knowledge-search.ja.md) | [中文](knowledge-search.zh-CN.md) · [Back to README](../README.md)
 
@@ -10,6 +10,7 @@ The app runs an MCP server on the proxy port (`http://127.0.0.1:8787/mcp`). With
 - **Backlog**: issues and comments, wikis, documents and shared files; issues can also be narrowed down by project, status and assignee (for example, the issues assigned to you that are not done)
 - **SharePoint** (and OneDrive): the files on its sites, found by name and by the text inside Office files and PDFs, the sites' pages and list items, and the files of Teams channels; a folder or library lists what is in it, a site its libraries
 - **File server** (`\\fileserver`): the folders and files in the shared folders, found by name; Office files, PDFs and text files can be read
+- **Teams** (Windows only, off until you switch it on): what was written in chats, channels and meetings, as far as the Teams app on your computer keeps it, without what looks personal
 
 The model decides whether to search, what to search for and which results to read in full. When it meets a name, abbreviation or term it cannot understand from general knowledge, the app asks it to search the company knowledge first, before it answers or asks you. What it finds stays in the client's session history, so follow-up questions do not need a new search. This works independently of routing: it also works while the client talks to Anthropic directly (as long as the app is running).
 
@@ -43,6 +44,25 @@ The file server needs no connecting and has no token: the app reads it with the 
 
 **Its box and line in the diagram.** In the diagram on the **Connections** page, the `fileserver` box, at the right end of the bottom row, is the file server's switch. It is lit while the models can search it (it is switched on, the server can be reached, and the MCP switch is on). Click it to stop searching the file server, and again to search it. Outside the company network the server cannot be reached and the box is not lit; the other systems are not affected. Hovering over the box shows why it is not lit, and a line below the diagram, under the box, shows how many files are indexed and when the index was last made. While the app is going through the server, the box itself fills up as the work goes on: a refresh shows the percentage in the box (measured against the size of the index before), and the first index, which has nothing to be measured against, runs stripes across the box and shows how many folders and files have been gone through so far. The line below gives the numbers in full.
 
+## Teams messages
+
+The Teams app keeps the messages it has shown on your computer. When you switch **Teams** on, the models can search and read those: the app reads the Teams app's files, sends nothing to Teams and needs no login. This works with the Teams app for Windows. The files of Teams channels are found through SharePoint, whether this is on or not.
+
+It is **off** until you click the **Teams** box in the diagram on the **Connections** page, because these are people's conversations. Consider this before you switch it on: like everything else the search finds, the messages go to the service your tool uses. That is Tachyon while the tool is routed, and Anthropic or another provider while it is not.
+
+**What the models do not get to see**
+
+- **Chats you leave out.** All chats, channels and meetings are searched at first. **choose chats** under the diagram opens the list: one-to-one chats, group chats, meetings and channels (by team), each of which opens to the single chats. Uncheck what should never be searched. Unchecking a whole group, such as **One-to-one chats** or a team, also leaves out the chats that come later; single chats in it can be checked again.
+- **Personal messages.** The app goes through the messages on your computer and leaves out what looks personal: health, family, days off, salary, going out and the like. In one-to-one chats it only shows messages with a sign that they are about work. Elsewhere, when work and personal matters are in one message, only the personal lines are taken out. Organizing company events, such as the year-end party, counts as work.
+- **Passwords, keys, mail addresses and phone numbers.** They are blanked.
+- **Deleted messages**, your notes to yourself and call lists.
+
+A search says how many matching messages were left out as personal. Names of people are shown as they are.
+
+> This works with lists of words. It leaves out some messages about work, and it **can miss personal ones**. If a chat must never be seen by a model, leave the chat out.
+
+**What can be found.** One-to-one and group chats are usually complete. Of channels, the Teams app keeps only what it has loaded, so a message missing here can still be in Teams. The query can be narrowed down with `from:`, `in:`, `after:` and `before:`, for example `timeout in:"X20" after:2026-12-01`. The app reads the messages into its memory in the background, when it starts and when you switch Teams on, and again when a search needs them; it lets them go 15 minutes after the last search and keeps only the list of the chats; the app writes them nowhere, except into the debug files while debug mode or the trace log is on.
+
 ## The MCP switch
 
 The switch at the right of the card's title registers the MCP server with the installed Claude Code, Codex, OpenCode and Kiro (IDE or CLI; and with any of them installed later). Each of the four also has a switch of its own, its box at the top of the diagram: click a box to take the search out of that tool only, and again to put it back. While the MCP switch is off the boxes are faint and keep their setting; a tool that is not installed has a dashed box that cannot be clicked. The registration **stays after you quit the app**; switching it off removes it. It is switched on automatically after the first successful connection. It applies only to **new** sessions.
@@ -60,7 +80,7 @@ A token can expire or be revoked, and the SharePoint login can expire. The app c
 
 | Tool | What it does |
 |---|---|
-| `search` | Searches all systems at once, or only some of them: the text in Confluence, Jira and Backlog, the code in Bitbucket, files, pages and list items in SharePoint, and folder and file names on the file server. Backlog issues can be narrowed down with `project:`, `status:` and `assignee:` in the query |
+| `search` | Searches all systems at once, or only some of them: the text in Confluence, Jira and Backlog, the code in Bitbucket, files, pages and list items in SharePoint, folder and file names on the file server, and Teams messages. Backlog issues can be narrowed down with `project:`, `status:` and `assignee:` in the query |
 | `read` | Reads one result in full (a page, issue, wiki, document, attachment, code file, a file, page or list item on SharePoint or OneDrive, or a file or folder on the file server), with Word, Excel, PowerPoint and PDF turned into text, a draw.io diagram into the text of its shapes and their connections, and a zip file into the list of what is in it (each file in it can then be read). A file with no text to give (a picture, a scanned PDF, any other format) is handed over as it is: saved on your computer, with its path told to the model, whose own tools then open it; Claude Code, Codex and OpenCode are given a picture directly as well. The model can ask for any file this way instead of its text, for example to compute on a workbook or to look at the pages of a PDF. Links work too, including Confluence's short `/x/…` links and SharePoint sharing links. In Bitbucket it also reads files on any branch or tag, a repository's branches, tags, commits and pull requests, a commit or pull request with its diff, and what one branch has that another has not |
 
 Every call of these tools is listed under **Calls** (on the same page, below the connections), with what the model asked for and which systems it reached (see [The requests page](using-the-app.md#the-requests-page)).
@@ -74,4 +94,5 @@ On the settings page, the **Confluence · Jira · Bitbucket · Backlog · ShareP
 - The file server's index holds the names of all the folders and files you can read, not their contents. It is kept unencrypted in the app's data folder (`smb-index`), like the settings. The index of a shared folder you can no longer read is deleted at the next refresh.
 - Files on the file server larger than 50 MB are not read. The server's name can be changed in `config.toml` (`[knowledge.smb] server`); there is no setting for it in the window.
 - The files `read` hands over are copies, saved unencrypted in the `originals` folder of the app's data (on Windows: `%LOCALAPPDATA%\io.github.fyellow123.tachyon-to-api\originals`). Each one is deleted a day after it was saved, and all of them when the app starts or quits. What is changed in a copy does not reach the original.
-- Scanned PDFs and pictures are not turned into text (there is no OCR): they are handed over as files, and what the model makes of them is up to the tool and the model. Bitbucket is searched on the default branch only (other branches, commits and pull requests can be read but not searched). Backlog has no interface for searching code (code in its Git repositories cannot be searched); shared files are matched by name only, and at most 150 folders per project are looked at. In SharePoint, Teams messages are not searched (only the files), and OneNote notebooks cannot be read.
+- Scanned PDFs and pictures are not turned into text (there is no OCR): they are handed over as files, and what the model makes of them is up to the tool and the model. Bitbucket is searched on the default branch only (other branches, commits and pull requests can be read but not searched). Backlog has no interface for searching code (code in its Git repositories cannot be searched); shared files are matched by name only, and at most 150 folders per project are looked at. OneNote notebooks in SharePoint cannot be read.
+- The Teams app has no official way to read its files. An update of Teams can change them, and the search then finds nothing in Teams until the app is updated.

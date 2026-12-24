@@ -2,7 +2,8 @@
 //! The flows live in the submodules: startup, account (login), switches (routing and the
 //! defaults), clients (installing Claude Code / OpenCode), settings, updates, model_data
 //! (catalog/models.json, measuring capacities), knowledge (Confluence / Jira / Bitbucket / Backlog
-//! and the MCP switch), smb (the file server and its index), shutdown.
+//! and the MCP switch), smb (the file server and its index), teams (the Teams
+//! messages' switch and the chats left out), shutdown.
 
 mod account;
 mod knowledge;
@@ -13,6 +14,7 @@ mod opencode;
 mod settings;
 mod shutdown;
 mod smb;
+mod teams;
 mod startup;
 mod switches;
 mod trace;
@@ -47,6 +49,7 @@ use notify::{note, note_error, notify, on_request, publish};
 pub(crate) use settings::save_settings;
 pub(crate) use shutdown::request_exit;
 pub(crate) use smb::{recheck_smb, set_smb};
+pub(crate) use teams::{choose_teams, set_teams, teams_chats};
 pub(crate) use startup::{setup, window_material};
 pub(crate) use trace::set_trace;
 pub(crate) use switches::{route_now, set_default_effort, set_default_model, set_master, set_routing};

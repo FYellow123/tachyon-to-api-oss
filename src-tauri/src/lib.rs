@@ -99,6 +99,9 @@ pub fn run() {
             commands::set_knowledge_mcp,
             commands::set_knowledge_mcp_client,
             commands::set_knowledge_smb,
+            commands::set_knowledge_teams,
+            commands::knowledge_teams_chats,
+            commands::choose_knowledge_teams,
             commands::quit,
         ])
         .setup(app::setup)

@@ -1,11 +1,11 @@
-//! The [knowledge] settings: the MCP switch, each service's url and token, SharePoint, and the file
-//! server.
+//! The [knowledge] settings: the MCP switch, each service's url and token, SharePoint, the file
+//! server, and Teams.
 
 use serde::{Deserialize, Serialize};
 
 use crate::routing::McpClient;
 
-/// Confluence, Jira, Bitbucket, Backlog, SharePoint and the file server, searched through the app's
+/// Confluence, Jira, Bitbucket, Backlog, SharePoint, the file server and Teams, searched through the app's
 /// MCP server (see knowledge.rs).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -21,6 +21,7 @@ pub struct Knowledge {
     pub backlog: SourceSettings,
     pub sharepoint: SharePoint,
     pub smb: Smb,
+    pub teams: Teams,
 }
 
 /// A switch for each of Claude Code, Codex, OpenCode and Kiro: the search is registered in it while the MCP
@@ -102,6 +103,39 @@ impl Default for Smb {
     }
 }
 
+/// The messages the Teams app keeps on this computer (knowledge/teams.rs). Off until the user
+/// switches it on: they are people's conversations, and what is found goes to the model's service.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Teams {
+    /// Searched while the MCP switch is on; its own command changes it (the diagram on the MCP page).
+    pub enabled: bool,
+    /// What the user left out: a chat (its id), a team's channels ("team:<id>") or a whole kind
+    /// ("kind:one_to_one"), also those that come later. The nearest level counts: a chat's own,
+    /// then its team's, then its kind's. Its own command changes both lists.
+    pub excluded: Vec<String>,
+    /// What is searched although a level above it is left out.
+    pub included: Vec<String>,
+}
+
+impl Teams {
+    /// Left out: `levels` are what has the chat in it, itself first.
+    pub fn out(&self, levels: &[&str]) -> bool {
+        let has = |list: &[String], level: &str| list.iter().any(|l| l == level);
+        levels.iter().find_map(|level| if has(&self.included, level) { Some(false) } else { has(&self.excluded, level).then_some(true) }).unwrap_or(false)
+    }
+
+    /// Leave `level` out or take it back in, with everything `below` it; `above`: the levels it is in.
+    pub fn choose(&mut self, level: &str, above: &[&str], below: &[String], out: bool) {
+        for list in [&mut self.excluded, &mut self.included] {
+            list.retain(|l| l != level && !below.contains(l));
+        }
+        if self.out(above) != out {
+            (if out { &mut self.excluded } else { &mut self.included }).push(level.into());
+        }
+    }
+}
+
 pub const CONFLUENCE_URL: &str = "https://atlassian.example.com/wiki";
 pub const JIRA_URL: &str = "https://atlassian.example.com/jira";
 pub const BITBUCKET_URL: &str = "https://atlassian.example.com/bitbucket";
@@ -119,6 +153,7 @@ impl Default for Knowledge {
             backlog: service(BACKLOG_URL),
             sharepoint: SharePoint::default(),
             smb: Smb::default(),
+            teams: Teams::default(),
         }
     }
 }

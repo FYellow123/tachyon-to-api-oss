@@ -41,7 +41,7 @@ use crate::attachments::AttachmentStore;
 use crate::catalog::EFFORTS;
 use crate::config::Config;
 use crate::i18n;
-use crate::knowledge::{FileServer, Originals, SharePoint, Source, Talk};
+use crate::knowledge::{FileServer, Originals, SharePoint, Source, Talk, Teams};
 use crate::requests::{Observer, Record, Track};
 use crate::tachyon::{TachyonClient, TachyonError};
 use plan::Plan;
@@ -82,6 +82,8 @@ pub struct Proxy {
     pub files: Arc<FileServer>,
     /// SharePoint's login session, which the MCP tools search and read with (kept in memory only).
     pub sharepoint: SharePoint,
+    /// The messages the Teams app keeps on this computer (in memory only, while they are asked for).
+    pub teams: Teams,
     /// The files the MCP `read` tool hands over as they are, saved for the client's own tools.
     pub originals: Originals,
     /// The Tachyon chats kept for the conversations in progress (sessions.rs).
@@ -129,6 +131,7 @@ impl Proxy {
             calls: OnceLock::new(),
             files: FileServer::new(index_dir),
             sharepoint: SharePoint::default(),
+            teams: Teams::default(),
             originals: Originals::new(originals_dir),
             sessions: Sessions::new(sessions_file),
             onward: OnceLock::new(),

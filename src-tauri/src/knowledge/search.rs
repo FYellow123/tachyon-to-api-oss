@@ -1,11 +1,12 @@
-//! The MCP `search` tool: Confluence, Jira, Bitbucket, Backlog, SharePoint and the file server at
+//! The MCP `search` tool: Confluence, Jira, Bitbucket, Backlog, SharePoint, the file server and Teams at
 //! once, as one text for the model.
 //!
 //! Each system is searched with its own engine: Confluence's CQL `siteSearch` (pages, blog posts,
 //! comments, and the text inside attachments), Jira's `text ~` (summary, description, comments),
 //! Bitbucket's code search (default branches), Backlog's keyword searches (backlog.rs),
 //! SharePoint's search (sharepoint.rs: what is written in the files and pages of its sites and of
-//! OneDrive), and the app's own index of the file server's folder and file names (smb.rs). A system that is not
+//! OneDrive), the app's own index of the file server's folder and file names (smb.rs), and the
+//! messages the Teams app keeps on this computer (teams.rs). A system that is not
 //! connected or fails gets a line saying so; the others still answer.
 
 mod services;
@@ -15,16 +16,17 @@ use std::time::Duration;
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::{failed, request, Auth, FileServer, Report, Service, SharePoint, Source, Talking};
+use super::{failed, request, Auth, FileServer, Report, Service, SharePoint, Source, Talking, Teams};
 use crate::config;
 use crate::net::ThroughProxy;
 use services::search_one;
+pub(super) use services::unescape_html;
 
 const DEFAULT_LIMIT: u64 = 10;
 const MAX_LIMIT: u64 = 25;
 /// Each system's search is given up after this.
 const SEARCH_TIMEOUT: Duration = Duration::from_secs(45);
-const EXCERPT_CHARS: usize = 300;
+pub(super) const EXCERPT_CHARS: usize = 300;
 
 /// The tool's arguments (see server/mcp.rs for their descriptions).
 #[derive(Debug, Default, Clone, Deserialize)]
@@ -52,7 +54,7 @@ fn plan(args: &SearchArgs) -> Result<Vec<(Source, Option<String>)>, String> {
     let sources: Vec<Source> = match args.sources.as_deref() {
         Some(list) if !list.is_empty() => list
             .iter()
-            .map(|s| Source::from_id(s).ok_or_else(|| format!("unknown source {s:?}: use confluence, jira, bitbucket, backlog, sharepoint or smb")))
+            .map(|s| Source::from_id(s).ok_or_else(|| format!("unknown source {s:?}: use confluence, jira, bitbucket, backlog, sharepoint, smb or teams")))
             .collect::<Result<_, _>>()?,
         // A CQL or JQL query alone searches only its own system.
         _ if cql.is_some() || jql.is_some() => {
@@ -85,12 +87,13 @@ pub async fn search(
     cfg: &config::Knowledge,
     files: &FileServer,
     sharepoint: &SharePoint,
+    teams: &Teams,
     args: &SearchArgs,
     report: Report<'_>,
 ) -> Result<String, String> {
     let plan = plan(args)?;
     let limit = args.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
-    // The file server the user switched off is passed over, unless it is asked for by name.
+    // The file server or Teams, switched off, is passed over, unless it is asked for by name.
     let named = args.sources.as_deref().is_some_and(|list| !list.is_empty());
     let searches = plan.into_iter().map(|(source, query)| {
         async move {
@@ -100,6 +103,7 @@ pub async fn search(
             let service = match source {
                 Source::Service(service) => service,
                 Source::Smb => return file_server(&cfg.smb, files, &query, limit, named, report).await,
+                Source::Teams => return teams_messages(&cfg.teams, teams, &query, limit, named, report).await,
                 Source::SharePoint if !cfg.sharepoint.connected => return not_connected(source.label()),
                 Source::SharePoint => {
                     let search = sharepoint.search(&cfg.sharepoint, &query, limit);
@@ -132,6 +136,15 @@ async fn file_server(cfg: &config::Smb, files: &FileServer, query: &str, limit: 
         return if named { format!("{head}\n{off}\n") } else { String::new() };
     }
     section(&head, Source::Smb, "the file server", report, files.search(query, limit as usize)).await
+}
+
+/// The section of the messages the Teams app keeps on this computer.
+async fn teams_messages(cfg: &config::Teams, teams: &Teams, query: &str, limit: u64, named: bool, report: Report<'_>) -> String {
+    if !cfg.enabled {
+        let off = "Switched off: the user can switch it on in the diagram on the MCP page of Tachyon to API (a click on its box).";
+        return if named { format!("## Teams messages\n{off}\n") } else { String::new() };
+    }
+    section("## Teams messages", Source::Teams, "Teams", report, teams.search(cfg, query, limit as usize)).await
 }
 
 /// One system's section of the results: what its search found, in the time it may take, or

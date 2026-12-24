@@ -8,6 +8,7 @@ import { flip } from "../../fx";
 import { clientName, serviceName, useI18n } from "../../i18n";
 import { McpDiagram, needsConnect } from "./McpDiagram";
 import { SmbLine } from "./SmbLine";
+import { TeamsLine } from "./TeamsLine";
 
 type Props = {
   status: Status;
@@ -16,16 +17,18 @@ type Props = {
   onMcp: (enabled: boolean) => void;
   onClient: (client: McpClientId, enabled: boolean) => void; // one of the clients' own switch
   onSmb: (enabled: boolean) => void;
+  onTeams: (enabled: boolean) => void;
+  onStatus: (status: Status) => void;
 };
 
 /// The company knowledge search, the MCP page's one tile (the user's choice of two layouts,
 /// 2026-11-27): the MCP switch in the title row, what it does now, the diagram (whose boxes say
 /// how each system is and connect it, and switch the search on and off for each of Claude Code,
-/// Codex, OpenCode and Kiro), and the file server's line (its index, or the progress of
-/// making it). Why a system cannot be reached, or why its last connect failed, is written under
+/// Codex, OpenCode and Kiro), the line of Teams (the chats left out) and the file server's (its
+/// index, or the progress of making it). Why a system cannot be reached, or why its last connect failed, is written under
 /// that (each line opens and closes, and so does the row they share with "connect all", which
 /// connects every system that needs it when there are two or more).
-export function KnowledgeTile({ status, busy, onConnect, onMcp, onClient, onSmb }: Props) {
+export function KnowledgeTile({ status, busy, onConnect, onMcp, onClient, onSmb, onTeams, onStatus }: Props) {
   const { t, lang, words } = useI18n();
   const knowledge = status.knowledge;
   const quitting = status.quitting !== null;
@@ -79,8 +82,12 @@ export function KnowledgeTile({ status, busy, onConnect, onMcp, onClient, onSmb 
         onConnect={(service) => onConnect([service])}
         onClient={onClient}
         onSmb={onSmb}
+        onTeams={onTeams}
       />
-      <SmbLine status={status} />
+      <div className="tta-mcp-lines">
+        <TeamsLine status={status} onStatus={onStatus} />
+        <SmbLine status={status} />
+      </div>
       <Reveal show={details.some((line) => line.text !== null) || missing.length > 1}>
         <Group justify="space-between" align="center" wrap="nowrap" gap="sm" mt="sm">
           <Stack gap={2} style={{ minWidth: 0 }}>

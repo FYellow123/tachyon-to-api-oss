@@ -1,5 +1,5 @@
 //! /mcp: an MCP server (Streamable HTTP, JSON answers only) with two tools that search and read
-//! the company's Confluence, Jira, Bitbucket, Backlog, SharePoint and file server (knowledge.rs). Claude Code
+//! the company's Confluence, Jira, Bitbucket, Backlog, SharePoint, file server and Teams messages (knowledge.rs). Claude Code
 //! and OpenCode call it as a client tool, so the results stay in their conversation
 //! (routing/mcp.rs registers it).
 //!
@@ -41,8 +41,8 @@ const SHOW_PICTURES: [&str; 3] = ["claude_code", "codex", "opencode"];
 
 const INSTRUCTIONS: &str = "Searches the company's internal Confluence (wiki), Jira (issues), Bitbucket \
 (source code), Backlog (issues, wiki, documents, shared files), SharePoint (files and pages of the sites, Teams \
-channels and OneDrive, found by what is written in them) and file server (shared folders: documents of every kind, \
-found by folder and file name) with the user's own permissions. Use it whenever a question may concern internal projects, \
+channels and OneDrive, found by what is written in them), file server (shared folders: documents of every kind, \
+found by folder and file name) and Teams messages (chats, channels, meetings) with the user's own permissions. Use it whenever a question may concern internal projects, \
 systems, specifications, procedures, customers or code. Above all, whenever something does not make sense from \
 general knowledge (an unfamiliar name, abbreviation, code name, product, system, customer or term, or a request \
 whose background you cannot work out), it is probably internal: search for it before guessing what it means, \
@@ -52,24 +52,27 @@ fn tools() -> Value {
     json!([
         {
             "name": "search",
-            "title": "Search Confluence, Jira, Bitbucket, Backlog, SharePoint and the file server",
+            "title": "Search Confluence, Jira, Bitbucket, Backlog, SharePoint, the file server and Teams",
             "description": "Search the company's systems with the user's permissions, all at once unless `sources` \
 says otherwise: Confluence (wiki pages, blog posts, comments, and the text inside attached Office and PDF files), \
 Jira (issues: summary, description, comments), Bitbucket (source code on the default branches only; other branches, \
 commits and pull requests are read with `read`), Backlog (issues, wiki pages, documents, and shared files by name), \
 SharePoint (the files of the sites, Teams channels and OneDrive, by name and by the text inside Office and PDF \
-files; pages and list items) and the file server (smb: folders and files by name only, so every word of the query \
-must be in the path: use few and short words there, such as a project, customer or document name). \
+files; pages and list items), the file server (smb: folders and files by name only, so every word of the query \
+must be in the path: use few and short words there, such as a project, customer or document name) and Teams (teams: what was \
+said in chats, channels and meetings, as far as the user's Teams app keeps it: for decisions, reasons and who knows \
+what that no document has; every word of the query should be in the message, so use few; personal messages are left \
+out). \
 Use it whenever a name, abbreviation or term is not known from general knowledge. \
 Each result has an id: `read` gives its full text. Search with the words the documents themselves would \
 use; when nothing fits, try synonyms, fewer or shorter keywords, or one system with CQL / JQL.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "query": {"type": "string", "description": "Keywords, and filters if wanted. Bitbucket: project:KEY, repo:KEY/repo (with the project key), lang:java, ext:xml. Backlog (best with sources: [\"backlog\"]): project:KEY, status:open (not done yet) or a status name, assignee:me or a person's name; filters alone list issues, e.g. \"assignee:me status:open\". SharePoint: filetype:xlsx, author:\"a name\", filename:word, path:\"https://…/sites/name\" (one site or folder)."},
+                    "query": {"type": "string", "description": "Keywords, and filters if wanted. Bitbucket: project:KEY, repo:KEY/repo (with the project key), lang:java, ext:xml. Backlog (best with sources: [\"backlog\"]): project:KEY, status:open (not done yet) or a status name, assignee:me or a person's name; filters alone list issues, e.g. \"assignee:me status:open\". SharePoint: filetype:xlsx, author:\"a name\", filename:word, path:\"https://…/sites/name\" (one site or folder). Teams (best with sources: [\"teams\"]): from:name, in:\"chat or channel name\", after:2026-12-01, before:2026-12-24; filters alone list the newest messages."},
                     "sources": {
                         "type": "array",
-                        "items": {"type": "string", "enum": ["confluence", "jira", "bitbucket", "backlog", "sharepoint", "smb"]},
+                        "items": {"type": "string", "enum": ["confluence", "jira", "bitbucket", "backlog", "sharepoint", "smb", "teams"]},
                         "description": "Search only these systems (default: all of them; with only cql or jql given: that system)."
                     },
                     "cql": {"type": "string", "description": "Confluence CQL used instead of the query, e.g. space = DEV and text ~ \"payment\" order by lastmodified desc."},
@@ -90,7 +93,8 @@ repository's branches, tags, commits (newest first) and pull requests; a commit 
 files and diff; what one branch has that another has not; the list of repositories. Backlog: an \
 issue (with its comments), wiki page, document, shared file or attachment. SharePoint and OneDrive: a file, page or \
 list item (a folder or library lists what is in it, a site its libraries). File server: a file (a folder lists \
-what is in it now, so the shared folders can be browsed from `smb:` down). Word, Excel, PowerPoint (also \
+what is in it now, so the shared folders can be browsed from `smb:` down). Teams: a message with its thread (channels) \
+or the messages around it; a chat's newest messages. Word, Excel, PowerPoint (also \
 .doc/.xls/.ppt), PDF and text files are converted to text; source files come with line numbers; a draw.io diagram \
 gives its shapes' text and connections; a zip file lists what is in it. Long texts come in parts: call again with \
 the offset given at the end. A file with no text to give (a picture, a scanned PDF, any other format) is handed \
@@ -98,7 +102,7 @@ over as it is: saved on this computer, and its path given for your own tools to 
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "id": {"type": "string", "description": "An id from search: confluence:123456, jira:ABC-123, jira-attachment:10001, bitbucket:PROJECT/repo/path/to/file (default branch), bitbucket:PROJECT/repo/path?at=develop (a branch, tag or commit), bitbucket-branches:PROJECT/repo, bitbucket-tags:PROJECT/repo, bitbucket-commits:PROJECT/repo[/path][?at=BRANCH], bitbucket-commit:PROJECT/repo/COMMIT, bitbucket-prs:PROJECT/repo[?state=open|merged|declined|all][&q=words in the title or description], bitbucket-pr:PROJECT/repo/12, bitbucket-compare:PROJECT/repo?from=BRANCH&to=BRANCH, bitbucket-repos:[PROJECT], backlog:KEY-123, backlog-wiki:123, backlog-doc:…, backlog-file:…, sharepoint:/sites/name/library/folder/file, smb:share/folder/file; a file in a zip: <the zip's id>!/folder/file. Or a link: to a Confluence page (also /x/… and /display/… links), a Jira or Backlog issue, a Backlog wiki page or document, any Bitbucket page (from a project down to a commit, pull request or comparison), anything on SharePoint or OneDrive (a sharing link too), or a path on the file server (\\\\server\\share\\folder\\file)."},
+                    "id": {"type": "string", "description": "An id from search: confluence:123456, jira:ABC-123, jira-attachment:10001, bitbucket:PROJECT/repo/path/to/file (default branch), bitbucket:PROJECT/repo/path?at=develop (a branch, tag or commit), bitbucket-branches:PROJECT/repo, bitbucket-tags:PROJECT/repo, bitbucket-commits:PROJECT/repo[/path][?at=BRANCH], bitbucket-commit:PROJECT/repo/COMMIT, bitbucket-prs:PROJECT/repo[?state=open|merged|declined|all][&q=words in the title or description], bitbucket-pr:PROJECT/repo/12, bitbucket-compare:PROJECT/repo?from=BRANCH&to=BRANCH, bitbucket-repos:[PROJECT], backlog:KEY-123, backlog-wiki:123, backlog-doc:…, backlog-file:…, sharepoint:/sites/name/library/folder/file, smb:share/folder/file, teams:CHAT/MESSAGE, teams:CHAT; a file in a zip: <the zip's id>!/folder/file. Or a link: to a Confluence page (also /x/… and /display/… links), a Jira or Backlog issue, a Backlog wiki page or document, any Bitbucket page (from a project down to a commit, pull request or comparison), anything on SharePoint or OneDrive (a sharing link too), a Teams message, or a path on the file server (\\\\server\\share\\folder\\file)."},
                     "offset": {"type": "integer", "minimum": 0, "description": "Characters to skip (to read on)."},
                     "original": {"type": "boolean", "description": "true: the file itself instead of its text, saved on this computer and its path given. For when the text is not enough: to look at a PDF's or a slide's pages, compute on a workbook, unpack an archive or hand the file to another program."}
                 },
@@ -254,7 +258,7 @@ async fn call(proxy: &Proxy, user_agent: &str, track: &Track, name: &str, argume
         "search" => {
             let args = <SearchArgs as serde::Deserialize>::deserialize(arguments).map_err(|e| format!("bad arguments: {e}"))?;
             log::info!("MCP search: {:?} sources={:?} cql={:?} jql={:?}", args.query, args.sources, args.cql, args.jql);
-            knowledge::search(cfg, &proxy.files, &proxy.sharepoint, &args, &report).await.map(Answer::from)
+            knowledge::search(cfg, &proxy.files, &proxy.sharepoint, &proxy.teams, &args, &report).await.map(Answer::from)
         }
         _ => {
             let id = arguments["id"].as_str().ok_or("read needs an id (from search)")?;
@@ -262,7 +266,7 @@ async fn call(proxy: &Proxy, user_agent: &str, track: &Track, name: &str, argume
             let original = flag_of(&arguments["original"]).ok_or("original must be true or false")?;
             log::info!("MCP read: {id} from {offset}{}", if original { " (the file itself)" } else { "" });
             let asked = Asked { id, offset, original };
-            let reading = knowledge::read(cfg, &proxy.files, &proxy.sharepoint, &proxy.originals, asked, &report).await?;
+            let reading = knowledge::read(cfg, &proxy.files, &proxy.sharepoint, &proxy.teams, &proxy.originals, asked, &report).await?;
             let Some(file) = reading.file else { return Ok(reading.text.into()) };
             log::info!("MCP read: {id} is handed over as a file of {} bytes", file.size);
             let picture = picture_of(client, &file).await;

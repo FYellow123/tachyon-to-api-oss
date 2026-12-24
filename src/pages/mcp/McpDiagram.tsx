@@ -5,14 +5,14 @@ import { ortho, sendDot, useOnScreen, type Point } from "../../flow";
 import { clientName, linkText, serviceName, useI18n, type MessageKey, type Translate } from "../../i18n";
 
 // The MCP page's diagram (2026-11-27, the user's choice of two layouts): a tree from the top
-// down. Claude Code, Codex, OpenCode and Kiro, under them the app's MCP server, and under that the six
-// systems it searches in one row (the user's order; the file server at the right end, 2026-12-01).
+// down. Claude Code, Codex, OpenCode and Kiro, under them the app's MCP server, and under that the seven
+// systems it searches in one row (the user's order; the file server at the right end, 2026-12-01; Teams at the left end, 2026-12-24).
 // A system's box says how it is, so the page has no other list of them.
 //
 // The boxes are HTML over an SVG of the lines, laid out for the width there is, and not one
-// drawing scaled to it: six boxes fill the row at any window size while the text keeps its size
+// drawing scaled to it: seven boxes fill the row at any window size while the text keeps its size
 // (a name that does not fit is cut with an ellipsis, which SVG text cannot do).
-const SOURCES: SourceId[] = ["sharepoint", "backlog", "confluence", "jira", "bitbucket", "smb"];
+const SOURCES: SourceId[] = ["teams", "sharepoint", "backlog", "confluence", "jira", "bitbucket", "smb"];
 const BOX_W = 148; // a client, the server: as wide as the boxes of the routing diagram
 const BOX_H = 40;
 const CLIENT_GAP = 18; // between the clients
@@ -22,7 +22,8 @@ const BUS_Y = 128; // the line across, above the systems
 const NODE_Y = 148;
 const NODE_H = 52; // a name and a state
 const HEIGHT = NODE_Y + NODE_H;
-const TIGHT = 620; // narrower than this, the systems' boxes stand closer and their text is smaller (status.css)
+const TIGHT = 720; // narrower than this, the systems' boxes stand closer and their text is smaller (status.css)
+const TIGHTER = 540; // and once more: at the window's smallest width the longest name still fits
 // Whose call it is (isClient), as far as the User-Agent says: Kiro's is not known, so its dots start at the server.
 
 type Box = { x: number; w: number };
@@ -44,9 +45,10 @@ function layout(width: number): Layout {
   // An even width: the server stands on the middle line, not half a pixel off it.
   const count = MCP_CLIENTS.length;
   const box = Math.min(BOX_W, Math.floor((width - CLIENT_GAP * (count - 1)) / count)) & ~1;
-  const gap = width < TIGHT ? 6 : 12;
-  const node = Math.floor((width - gap * 5) / 6);
-  const left = Math.floor((width - (node * 6 + gap * 5)) / 2);
+  const gap = width < TIGHTER ? 4 : width < TIGHT ? 6 : 12;
+  const row = SOURCES.length;
+  const node = Math.floor((width - gap * (row - 1)) / row);
+  const left = Math.floor((width - (node * row + gap * (row - 1))) / 2);
   const server: Box = { x: mid - box / 2, w: box };
   // Side by side, with the server under the middle of the row.
   const clients = Object.fromEntries(MCP_CLIENTS.map((client, i) => [client, { x: server.x + (i - (count - 1) / 2) * (box + CLIENT_GAP), w: box }])) as Record<McpClientId, Box>;
@@ -82,10 +84,11 @@ type Props = {
   onConnect: (service: LinkId) => void;
   onClient: (client: McpClientId, enabled: boolean) => void; // a client's own switch under the MCP switch
   onSmb: (enabled: boolean) => void; // the file server's switch
+  onTeams: (enabled: boolean) => void; // the Teams messages' switch
 };
 
 /// Claude Code, Codex, OpenCode and Kiro -> the app's MCP server -> SharePoint, Backlog, Confluence, Jira,
-/// Bitbucket and the file server. A client lights up while the search is registered in it, a
+/// Bitbucket, Teams and the file server. A client lights up while the search is registered in it, a
 /// system while the clients can search it (the MCP switch is on and it is connected). Every
 /// search or read sends a dot to each system it asks, and one back when that system has answered.
 /// A client's box is its switch (the user's choice, 2026-11-27): the search is registered in it
@@ -94,8 +97,8 @@ type Props = {
 /// Kiro not at all.
 /// A system that is not connected (or whose token was rejected) is the button that connects it.
 /// The file server has nothing to connect (the user's own account reads it): its box is its
-/// switch (2026-11-10).
-export function McpDiagram({ status, busy, canConnect, onConnect, onClient, onSmb }: Props) {
+/// switch (2026-11-10). So is the box of the Teams messages, which the Teams app keeps on this computer.
+export function McpDiagram({ status, busy, canConnect, onConnect, onClient, onSmb, onTeams }: Props) {
   const { t, words } = useI18n();
   const cutId = `tta-mcp-cut-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const boxRef = useRef<HTMLDivElement>(null);
@@ -147,8 +150,13 @@ export function McpDiagram({ status, busy, canConnect, onConnect, onClient, onSm
   const smb = knowledge.smb;
   const quitting = status.quitting !== null;
   const mcpOn = status.url !== null && knowledge.mcp;
-  const searchable = (source: SourceId) =>
-    mcpOn && (source === "smb" ? smb.enabled && smb.state === "connected" : knowledge[source].state === "connected");
+  const teams = knowledge.teams;
+  const ready = (source: SourceId) => {
+    if (source === "smb") return smb.enabled && smb.state === "connected";
+    if (source === "teams") return teams.enabled && teams.found;
+    return knowledge[source].state === "connected";
+  };
+  const searchable = (source: SourceId) => mcpOn && ready(source);
   const registered = (client: McpClientId) => mcpOn && knowledge.registered.includes(client);
   const on = (value: boolean) => (value ? " on" : "");
   const place = (box: Box, y: number, h: number) => ({ left: box.x, top: y, width: box.w, height: h });
@@ -249,6 +257,36 @@ export function McpDiagram({ status, busy, canConnect, onConnect, onClient, onSm
     );
   }
 
+  /// The Teams messages' box: their switch, off until the user switches it on. Without the Teams app
+  /// there is nothing to switch on.
+  function teamsNode(now: Layout) {
+    let how: MessageKey = "mcp.teams.how.off";
+    if (!teams.found) how = "mcp.teams.how.missing";
+    else if (teams.enabled) how = mcpOn ? "mcp.teams.how.on" : "mcp.teams.how.mcp_off";
+    return (
+      <button
+        key="teams"
+        ref={(el) => {
+          sourceRefs.current.teams = el;
+        }}
+        type="button"
+        role="switch"
+        aria-checked={teams.enabled}
+        className={`tta-mcp-node${on(searchable("teams"))}`}
+        data-state={teams.found ? undefined : "missing"}
+        style={place(now.sources.teams, NODE_Y, NODE_H)}
+        title={t(how)}
+        disabled={quitting || busy.has("teams") || (!teams.found && !teams.enabled)}
+        onClick={() => onTeams(!teams.enabled)}
+      >
+        <span className="tta-mcp-name">Teams</span>
+        <span className="tta-mcp-state">
+          {!teams.found ? <span>{t("mcp.teams.missing")}</span> : teams.enabled ? withDot("var(--tta-ok)", t("mcp.smb.on")) : <span>{t("mcp.smb.off")}</span>}
+        </span>
+      </button>
+    );
+  }
+
   /// A system that is connected by logging in: its name and state; a button while it needs connecting.
   function linkNode(now: Layout, service: LinkId) {
     const link = knowledge[service];
@@ -330,7 +368,7 @@ export function McpDiagram({ status, busy, canConnect, onConnect, onClient, onSm
   }
 
   return (
-    <div ref={boxRef} className="tta-mcp" style={{ height: HEIGHT }} data-tight={(at && at.width < TIGHT) || undefined} role="group" aria-label={t("mcp.flow.label")}>
+    <div ref={boxRef} className="tta-mcp" style={{ height: HEIGHT }} data-tight={at && at.width < TIGHT ? (at.width < TIGHTER ? "more" : "some") : undefined} role="group" aria-label={t("mcp.flow.label")}>
       {lines}
       {at && MCP_CLIENTS.map((client) => clientNode(at, client))}
       {at && (
@@ -338,7 +376,7 @@ export function McpDiagram({ status, busy, canConnect, onConnect, onClient, onSm
           <span className="tta-mcp-name">{t("mcp.flow.server")}</span>
         </div>
       )}
-      {at && SOURCES.map((source) => (source === "smb" ? smbNode(at) : linkNode(at, source)))}
+      {at && SOURCES.map((source) => (source === "smb" ? smbNode(at) : source === "teams" ? teamsNode(at) : linkNode(at, source)))}
     </div>
   );
 }

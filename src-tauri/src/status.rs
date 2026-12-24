@@ -156,7 +156,20 @@ pub struct SmbStatus {
     pub total: u64,
 }
 
-/// Confluence / Jira / Bitbucket / Backlog / SharePoint, the file server, and the MCP server that
+/// The messages the Teams app keeps on this computer (knowledge/teams.rs).
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct TeamsStatus {
+    /// [knowledge.teams] enabled: the user's switch (a click on its box in the diagram).
+    pub enabled: bool,
+    /// The Teams app has data on this computer.
+    pub found: bool,
+    /// Chats there are; None: not read yet.
+    pub chats: Option<usize>,
+    /// Those of them the user left out.
+    pub excluded: usize,
+}
+
+/// Confluence / Jira / Bitbucket / Backlog / SharePoint, the file server, Teams, and the MCP server that
 /// searches them.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct KnowledgeStatus {
@@ -174,6 +187,7 @@ pub struct KnowledgeStatus {
     pub backlog: Link,
     pub sharepoint: Link,
     pub smb: SmbStatus,
+    pub teams: TeamsStatus,
     /// Bumped when the app changes [knowledge] itself (a connect, the switch): the settings page
     /// reloads it.
     pub revision: u64,
@@ -220,6 +234,7 @@ impl Status {
         self.knowledge.mcp = cfg.knowledge.mcp;
         self.knowledge.clients = cfg.knowledge.clients;
         self.knowledge.smb.enabled = cfg.knowledge.smb.enabled;
+        self.knowledge.teams.enabled = cfg.knowledge.teams.enabled;
     }
 }
 

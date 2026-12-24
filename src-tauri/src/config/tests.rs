@@ -135,6 +135,13 @@ server = '\\\\FS01\\'
     assert!(matches!(Config::parse("[knowledge.smb]
 server = 'fs01/share'
 "), Err(ConfigError::Invalid(_))));
+    // Teams is off until the user switches it on.
+    assert_eq!(cfg.knowledge.teams, Teams::default());
+    let cfg = Config::parse("[knowledge.teams]
+enabled = true
+excluded = ['19:a@thread.v2']
+").unwrap();
+    assert_eq!(cfg.knowledge.teams, Teams { enabled: true, excluded: vec!["19:a@thread.v2".into()], included: Vec::new() });
     assert!(matches!(Config::parse("[knowledge.jira]
 url = \"jira\"
 "), Err(ConfigError::Invalid(_))));
@@ -154,4 +161,30 @@ url = \"example.sharepoint.com\"
 fn missing_file_gives_defaults() {
     let path = std::env::temp_dir().join("tachyon-to-api-no-such-config.toml");
     assert_eq!(Config::load(&path).unwrap(), Config::default());
+}
+
+#[test]
+fn teams_chats_are_left_out_by_the_nearest_level() {
+    let mut teams = Teams::default();
+    let (chat, other, direct) = (["c1", "team:t", "kind:channel"], ["c2", "team:t", "kind:channel"], ["d1", "kind:one_to_one"]);
+    assert!(!teams.out(&chat));
+    // One chat, then its whole team: the team's word covers those that come later, too.
+    teams.choose("c1", &chat[1..], &[], true);
+    assert!(teams.out(&chat) && !teams.out(&other));
+    teams.choose("team:t", &["kind:channel"], &["c1".into(), "c2".into()], true);
+    assert_eq!(teams.excluded, ["team:t"]);
+    assert!(teams.out(&chat) && teams.out(&["new", "team:t", "kind:channel"]) && !teams.out(&direct));
+    // One of it back in is an exception; out again, it is none.
+    teams.choose("c2", &other[1..], &[], false);
+    assert!(teams.out(&chat) && !teams.out(&other));
+    assert_eq!(teams.included, ["c2"]);
+    teams.choose("c2", &other[1..], &[], true);
+    assert!(teams.out(&other) && teams.included.is_empty());
+    // A kind with all in it, and back.
+    teams.choose("kind:channel", &[], &["team:t".into(), "c1".into(), "c2".into()], true);
+    assert_eq!(teams.excluded, ["kind:channel"]);
+    teams.choose("team:t", &["kind:channel"], &["c1".into(), "c2".into()], false);
+    assert!(!teams.out(&chat) && teams.out(&["x", "team:u", "kind:channel"]));
+    teams.choose("kind:channel", &[], &["team:t".into(), "c1".into(), "c2".into()], false);
+    assert_eq!(teams, Teams::default());
 }

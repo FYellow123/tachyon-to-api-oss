@@ -4,7 +4,7 @@
 //! `jira:<KEY-1>`, `jira-attachment:<id>`, Bitbucket's (a file or folder on any branch, branches,
 //! commits, pull requests: bitbucket.rs), Backlog's (backlog.rs), `sharepoint:<path>` (a file, a
 //! folder, a library, a site, a page or a list item: sharepoint.rs), and `smb:<share>/<path>` on the file server (a
-//! file, or a folder: what is in it now; smb.rs). Links to these work too, and the file server's
+//! file, or a folder: what is in it now; smb.rs), and `teams:<chat>/<message>` (teams.rs). Links to these work too, and the file server's
 //! addresses (\\server\share\path). The converted text is kept for a while, so reading on from an
 //! offset does not download and convert again.
 //!
@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 use super::backlog;
 use super::extract::{split_archive, Archive, ARCHIVE};
 use super::originals::{Handover, Originals, Saved, HANDOVER};
-use super::{dotted, sharepoint, smb, FileServer, Report, Service, SharePoint, Source, Talking};
+use super::{dotted, sharepoint, smb, teams, FileServer, Report, Service, SharePoint, Source, Talking, Teams};
 use crate::config;
 use fetch::fetch;
 
@@ -195,6 +195,7 @@ pub async fn read(
     cfg: &config::Knowledge,
     files: &FileServer,
     sharepoint: &SharePoint,
+    teams: &Teams,
     originals: &Originals,
     asked: Asked<'_>,
     report: Report<'_>,
@@ -203,7 +204,7 @@ pub async fn read(
     let (id, entry) = split_archive(full);
     let archive = Archive { id: id.to_string(), entry: entry.map(str::to_string) };
     let handover = Arc::new(Handover::new(originals, asked.original));
-    let reading = ARCHIVE.scope(archive, read_text(cfg, files, sharepoint, id, entry, report));
+    let reading = ARCHIVE.scope(archive, read_text(cfg, files, sharepoint, teams, id, entry, report));
     let text = HANDOVER.scope(handover.clone(), reading).await?;
     Ok(Reading { text: page(&text, asked.offset, full), file: handover.saved() })
 }
@@ -213,6 +214,7 @@ async fn read_text(
     cfg: &config::Knowledge,
     files: &FileServer,
     sharepoint: &SharePoint,
+    teams: &Teams,
     id: &str,
     entry: Option<&str>,
     report: Report<'_>,
@@ -223,6 +225,9 @@ async fn read_text(
     }
     if let Some(target) = sharepoint::parse_id(id, &cfg.sharepoint) {
         return share_point(&cfg.sharepoint, sharepoint, &target, entry, report).await;
+    }
+    if let Some(target) = teams::parse_id(id) {
+        return teams_messages(&cfg.teams, teams, &target, report).await;
     }
     let target = parse(id, cfg)?;
     let service = target.service();
@@ -242,6 +247,17 @@ async fn read_text(
     };
     talking.done();
     Ok(text)
+}
+
+/// Messages of Teams: never kept with the other texts, the user may leave the chat out any time.
+async fn teams_messages(cfg: &config::Teams, teams: &Teams, target: &teams::Target, report: Report<'_>) -> Result<Arc<String>, String> {
+    if !cfg.enabled {
+        return Err("Teams is switched off: the user can switch it on in the diagram on the MCP page of Tachyon to API".into());
+    }
+    let mut talking = Talking::start(Source::Teams, report);
+    let text = teams.read(cfg, target).await?;
+    talking.done();
+    Ok(Arc::new(text))
 }
 
 /// A folder (listed anew every time) or a file (its text kept like the others') of the file server.
