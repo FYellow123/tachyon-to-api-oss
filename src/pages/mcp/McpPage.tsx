@@ -36,6 +36,7 @@ export function McpPage({ status, onStatus, todayRequests }: Props) {
           onClient={(client, enabled) => run(`mcp:${client}`, () => api.setKnowledgeMcpClient(client, enabled))}
           onSmb={(enabled) => run("smb", () => api.setKnowledgeSmb(enabled))}
           onTeams={(enabled) => run("teams", () => api.setKnowledgeTeams(enabled))}
+          onTeamsPermission={() => run("teams", api.openTeamsPermission)}
           onStatus={onStatus}
         />
       </Stack>

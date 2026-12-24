@@ -111,15 +111,19 @@ impl Chat {
 }
 
 /// The databases of the Teams client's work account under `profile` (its IndexedDB folder).
-pub(super) fn databases(profile: &Path) -> Vec<PathBuf> {
-    let entries = std::fs::read_dir(profile).into_iter().flatten().flatten();
-    entries
+pub(super) fn databases(profile: &Path) -> io::Result<Vec<PathBuf>> {
+    let entries = match std::fs::read_dir(profile) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        entries => entries?.flatten(),
+    };
+    let found = entries
         .filter(|entry| {
             let name = entry.file_name().to_string_lossy().into_owned();
             name.starts_with("https_teams.") && name.ends_with(".indexeddb.leveldb")
         })
         .map(|entry| entry.path())
-        .collect()
+        .collect();
+    Ok(found)
 }
 
 /// A message as it is kept, before anything is decided about it.
@@ -150,7 +154,7 @@ enum Row {
 
 /// Every chat with something a person wrote, the ones used last first.
 pub(super) fn read(profile: &Path) -> io::Result<Vec<Chat>> {
-    let databases = databases(profile);
+    let databases = databases(profile)?;
     if databases.is_empty() {
         return Err(io::Error::other("the Teams app has no messages on this computer (it has to be installed and logged in to)"));
     }

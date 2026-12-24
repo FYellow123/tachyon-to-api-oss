@@ -49,7 +49,7 @@ use notify::{note, note_error, notify, on_request, publish};
 pub(crate) use settings::save_settings;
 pub(crate) use shutdown::request_exit;
 pub(crate) use smb::{recheck_smb, set_smb};
-pub(crate) use teams::{choose_teams, set_teams, teams_chats};
+pub(crate) use teams::{choose_teams, open_teams_permission, set_teams, teams_chats};
 pub(crate) use startup::{setup, window_material};
 pub(crate) use trace::set_trace;
 pub(crate) use switches::{route_now, set_default_effort, set_default_model, set_master, set_routing};

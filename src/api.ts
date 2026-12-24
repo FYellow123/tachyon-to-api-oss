@@ -241,6 +241,7 @@ export type SmbStatus = {
 export type TeamsStatus = {
   enabled: boolean; // the user's switch ([knowledge.teams] enabled): a click on its box in the diagram
   found: boolean; // the Teams app has data on this computer
+  blocked: boolean; // macOS does not let the app read it: the user has to allow it in the system settings
   chats: number | null; // chats there are; null: not read yet
   excluded: number; // those of them the user left out
 };
@@ -487,6 +488,9 @@ export const api = {
   setKnowledgeSmb: (enabled: boolean) => invoke<Status>("set_knowledge_smb", { enabled }),
   /// The Teams messages' switch: search them with the others (while the MCP switch is on), or not.
   setKnowledgeTeams: (enabled: boolean) => invoke<Status>("set_knowledge_teams", { enabled }),
+  /// The page of the system settings where the user lets the app read the Teams app's data (macOS). The app sees by
+  /// itself when that is done.
+  openTeamsPermission: () => invoke<void>("open_teams_permission"),
   /// Every chat there is, the ones used last first: as last read (at once), or as they are now.
   knowledgeTeamsChats: (fresh: boolean) => invoke<TeamsList>("knowledge_teams_chats", { fresh }),
   /// Leave chats, teams or whole kinds of chats out of the search, or take them back in.

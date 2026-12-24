@@ -228,6 +228,12 @@ pub async fn choose_knowledge_teams(app: AppHandle, choices: Vec<Choice>, exclud
     Ok(current(&app))
 }
 
+/// The page of the system settings where the user lets the app read the Teams app's data (macOS).
+#[tauri::command]
+pub fn open_teams_permission(app: AppHandle) -> Result<(), Problem> {
+    crate::app::open_teams_permission(&app)
+}
+
 /// Same as the tray's quit.
 #[tauri::command]
 pub fn quit(app: AppHandle) {

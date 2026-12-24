@@ -102,6 +102,7 @@ pub fn run() {
             commands::set_knowledge_teams,
             commands::knowledge_teams_chats,
             commands::choose_knowledge_teams,
+            commands::open_teams_permission,
             commands::quit,
         ])
         .setup(app::setup)

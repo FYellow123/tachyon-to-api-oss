@@ -2,9 +2,11 @@
 //! chats the user leaves out, and reading them ahead in the background, so the list of the chats
 //! opens at once and the first search does not wait.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use tauri::{AppHandle, Manager};
+use tauri_plugin_opener::OpenerExt;
 
 use super::knowledge::update_knowledge;
 use super::{note, publish, App};
@@ -14,17 +16,25 @@ use crate::status::Level;
 
 /// After the start the app has more urgent things to do.
 const READ_AFTER_START: Duration = Duration::from_secs(5);
+/// While macOS refuses the Teams app's data: how often to see whether the user has allowed it, and
+/// for how long (a click on the box starts anew).
+const ASK_AGAIN: Duration = Duration::from_secs(3);
+const ASK_TIMES: usize = 200;
+/// The page of the system settings with the switch for it.
+const PERMISSION_PAGE: &str = "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders";
 
 /// What is known of the Teams app and its chats, into the status. (Whether the Teams app has data
 /// here may have changed: it was installed, or removed.)
 pub(super) fn check_teams(app: &AppHandle) {
     let state = app.state::<App>();
     let found = state.proxy.teams.found();
+    let blocked = state.proxy.teams.blocked();
     let count = state.proxy.teams.count(&state.cfg().knowledge.teams);
     let changed = {
         let teams = &mut state.status().knowledge.teams;
         let before = teams.clone();
         teams.found = found;
+        teams.blocked = blocked;
         teams.chats = count.map(|(chats, _)| chats);
         teams.excluded = count.map_or(0, |(_, excluded)| excluded);
         *teams != before
@@ -32,6 +42,44 @@ pub(super) fn check_teams(app: &AppHandle) {
     if changed {
         publish(app);
     }
+    if blocked {
+        wait_for_permission(app);
+    }
+}
+
+/// Read the chats as soon as the user has allowed it in the system settings.
+fn wait_for_permission(app: &AppHandle) {
+    static WAITING: AtomicBool = AtomicBool::new(false);
+    if WAITING.swap(true, Ordering::Relaxed) {
+        return;
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let state = app.state::<App>();
+        let mut allowed = false;
+        for _ in 0..ASK_TIMES {
+            tokio::time::sleep(ASK_AGAIN).await;
+            if !state.cfg().knowledge.teams.enabled || !state.running() {
+                break;
+            }
+            allowed = !state.proxy.teams.still_blocked();
+            if allowed {
+                break;
+            }
+        }
+        WAITING.store(false, Ordering::Relaxed);
+        if allowed {
+            log::info!("the Teams app's data can be read now");
+            read_ahead(&app).await;
+        }
+    });
+}
+
+/// The system settings, where the user allows the app to read the Teams app's data.
+pub(crate) fn open_teams_permission(app: &AppHandle) -> Result<(), Problem> {
+    app.opener().open_url(PERMISSION_PAGE, None::<&str>).map_err(|e| Problem::new("teams.no_settings").because(e))?;
+    wait_for_permission(app);
+    Ok(())
 }
 
 /// Read the chats while Teams is switched on.

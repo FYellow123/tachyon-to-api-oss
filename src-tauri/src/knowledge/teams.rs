@@ -13,7 +13,9 @@ mod store;
 mod text;
 mod value;
 
+use std::io;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
@@ -33,6 +35,9 @@ const KEEP: Duration = Duration::from_secs(15 * 60);
 const AROUND: usize = 20;
 /// Messages of a chat read by itself: the newest.
 const NEWEST: usize = 100;
+/// Since macOS 27 the system refuses an app the data of another one, without asking the user.
+const BLOCKED: &str = "macOS does not let this app read the Teams app's data. The user has to allow it: System Settings > \
+Privacy & Security > Files & Folders > Tachyon to API > Microsoft Teams";
 
 pub struct Teams {
     /// The IndexedDB folder of the Teams app's work account; None: no such app on this system.
@@ -40,6 +45,8 @@ pub struct Teams {
     kept: Arc<Mutex<Option<Kept>>>,
     /// The chats without their messages, for the window: kept while Teams is switched on.
     known: Mutex<Option<Arc<Vec<Known>>>>,
+    /// The system refused the last reading: the user has to allow it (macOS).
+    blocked: AtomicBool,
     /// One reading at a time.
     reading: tokio::sync::Mutex<()>,
 }
@@ -84,13 +91,22 @@ pub struct Choice {
     pub below: Vec<String>,
 }
 
-/// Where the Teams app (the one from 2023 on) keeps its work account's data.
+/// Where the Teams app (the one from 2023 on) keeps its work account's data: the same folders on
+/// both systems, on a Mac in the app's container.
 fn default_profile() -> Option<PathBuf> {
-    if !cfg!(windows) {
-        return None; // on a Mac it is in the app's own container: not looked at yet
-    }
-    let local = PathBuf::from(std::env::var_os("LOCALAPPDATA")?);
-    Some(local.join(r"Packages\MSTeams_8wekyb3d8bbwe\LocalCache\Microsoft\MSTeams\EBWebView\WV2Profile_tfw\IndexedDB"))
+    let app = if cfg!(windows) {
+        PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join(r"Packages\MSTeams_8wekyb3d8bbwe\LocalCache\Microsoft\MSTeams")
+    } else if cfg!(target_os = "macos") {
+        std::env::home_dir()?.join("Library/Containers/com.microsoft.teams2/Data/Library/Application Support/Microsoft/MSTeams")
+    } else {
+        return None;
+    };
+    Some(app.join("EBWebView").join("WV2Profile_tfw").join("IndexedDB"))
+}
+
+/// It is macOS that keeps the app from the Teams app's data.
+fn refused(error: &io::Error) -> bool {
+    cfg!(target_os = "macos") && error.kind() == io::ErrorKind::PermissionDenied
 }
 
 fn fold(text: &str) -> String {
@@ -109,12 +125,30 @@ impl Default for Teams {
 
 impl Teams {
     pub fn at(profile: Option<PathBuf>) -> Self {
-        Self { profile, kept: Arc::default(), known: Mutex::default(), reading: tokio::sync::Mutex::new(()) }
+        Self { profile, kept: Arc::default(), known: Mutex::default(), blocked: AtomicBool::new(false), reading: tokio::sync::Mutex::new(()) }
     }
 
-    /// The Teams app has data on this computer.
+    /// The Teams app has data on this computer. On a Mac only whether its folder is there: listing
+    /// it makes the system tell the user that it was blocked, which nobody wants who has Teams
+    /// switched off here.
     pub fn found(&self) -> bool {
-        self.profile.as_ref().is_some_and(|profile| !library::databases(profile).is_empty())
+        self.profile.as_ref().is_some_and(|profile| match cfg!(target_os = "macos") {
+            true => profile.is_dir(),
+            false => library::databases(profile).is_ok_and(|databases| !databases.is_empty()),
+        })
+    }
+
+    /// The system refused the last reading.
+    pub fn blocked(&self) -> bool {
+        self.blocked.load(Ordering::Relaxed)
+    }
+
+    /// Whether the system still refuses (it is asked again, nothing is read).
+    pub fn still_blocked(&self) -> bool {
+        let refused = |profile: &PathBuf| library::databases(profile).is_err_and(|e| refused(&e));
+        let blocked = self.profile.as_ref().is_some_and(refused);
+        self.blocked.store(blocked, Ordering::Relaxed);
+        blocked
     }
 
     fn kept(&self) -> MutexGuard<'_, Option<Kept>> {
@@ -129,6 +163,7 @@ impl Teams {
     pub fn forget(&self) {
         *self.kept() = None;
         *self.known.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        self.blocked.store(false, Ordering::Relaxed);
     }
 
     fn fresh(&self) -> Option<Arc<Vec<Chat>>> {
@@ -143,11 +178,14 @@ impl Teams {
         if let Some(chats) = self.fresh() {
             return Ok(chats);
         }
-        let profile = self.profile.clone().ok_or("Teams messages can be searched on Windows only")?;
+        let profile = self.profile.clone().ok_or("Teams messages can be searched on Windows and macOS only")?;
         let started = Instant::now();
         let read = tokio::task::spawn_blocking(move || library::read(&profile)).await;
+        let refused = matches!(&read, Ok(Err(e)) if refused(e));
+        self.blocked.store(refused, Ordering::Relaxed);
         let chats = match read {
             Ok(Ok(chats)) => Arc::new(chats),
+            Ok(Err(_)) if refused => return Err(BLOCKED.into()),
             Ok(Err(e)) => return Err(format!("cannot read what the Teams app keeps on this computer: {e}")),
             Err(_) => return Err("reading what the Teams app keeps on this computer failed".into()),
         };

@@ -222,6 +222,24 @@ async fn the_window_lists_every_chat() {
     assert!(Teams::at(None).search(&cfg, "x", 1).await.is_err());
 }
 
+/// macOS refuses the folder until the user allows it: the app says so, and sees when it is allowed.
+#[cfg(target_os = "macos")]
+#[tokio::test]
+async fn a_refusal_of_the_system_is_told_apart() {
+    use std::os::unix::fs::PermissionsExt;
+    let fake = Fake::new("blocked");
+    let teams = fake.teams();
+    let allow = |mode| std::fs::set_permissions(&fake.0, std::fs::Permissions::from_mode(mode)).unwrap();
+    allow(0o000);
+    assert!(teams.found() && !teams.blocked()); // not tried yet
+    let refused = teams.list(&on(), true).await.unwrap_err();
+    let blocked = teams.blocked() && teams.still_blocked();
+    allow(0o700);
+    assert!(refused.contains("Files & Folders") && blocked, "{refused}");
+    assert!(!teams.still_blocked() && !teams.blocked());
+    assert_eq!(teams.list(&on(), true).await.unwrap().chats.len(), 3);
+}
+
 #[test]
 fn ids_and_links_are_understood() {
     let target = |chat: &str, message: Option<&str>| Some(Target { chat: chat.into(), message: message.map(Into::into) });

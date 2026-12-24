@@ -85,6 +85,7 @@ type Props = {
   onClient: (client: McpClientId, enabled: boolean) => void; // a client's own switch under the MCP switch
   onSmb: (enabled: boolean) => void; // the file server's switch
   onTeams: (enabled: boolean) => void; // the Teams messages' switch
+  onTeamsPermission: () => void; // to the system settings, while macOS refuses the Teams app's data
 };
 
 /// Claude Code, Codex, OpenCode and Kiro -> the app's MCP server -> SharePoint, Backlog, Confluence, Jira,
@@ -98,7 +99,7 @@ type Props = {
 /// A system that is not connected (or whose token was rejected) is the button that connects it.
 /// The file server has nothing to connect (the user's own account reads it): its box is its
 /// switch (2026-11-10). So is the box of the Teams messages, which the Teams app keeps on this computer.
-export function McpDiagram({ status, busy, canConnect, onConnect, onClient, onSmb, onTeams }: Props) {
+export function McpDiagram({ status, busy, canConnect, onConnect, onClient, onSmb, onTeams, onTeamsPermission }: Props) {
   const { t, words } = useI18n();
   const cutId = `tta-mcp-cut-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const boxRef = useRef<HTMLDivElement>(null);
@@ -153,7 +154,7 @@ export function McpDiagram({ status, busy, canConnect, onConnect, onClient, onSm
   const teams = knowledge.teams;
   const ready = (source: SourceId) => {
     if (source === "smb") return smb.enabled && smb.state === "connected";
-    if (source === "teams") return teams.enabled && teams.found;
+    if (source === "teams") return teams.enabled && teams.found && !teams.blocked;
     return knowledge[source].state === "connected";
   };
   const searchable = (source: SourceId) => mcpOn && ready(source);
@@ -258,10 +259,12 @@ export function McpDiagram({ status, busy, canConnect, onConnect, onClient, onSm
   }
 
   /// The Teams messages' box: their switch, off until the user switches it on. Without the Teams app
-  /// there is nothing to switch on.
+  /// there is nothing to switch on. While macOS refuses its data, a click opens the system settings.
   function teamsNode(now: Layout) {
+    const blocked = teams.found && teams.enabled && teams.blocked;
     let how: MessageKey = "mcp.teams.how.off";
     if (!teams.found) how = "mcp.teams.how.missing";
+    else if (blocked) how = "mcp.teams.how.blocked";
     else if (teams.enabled) how = mcpOn ? "mcp.teams.how.on" : "mcp.teams.how.mcp_off";
     return (
       <button
@@ -273,15 +276,15 @@ export function McpDiagram({ status, busy, canConnect, onConnect, onClient, onSm
         role="switch"
         aria-checked={teams.enabled}
         className={`tta-mcp-node${on(searchable("teams"))}`}
-        data-state={teams.found ? undefined : "missing"}
+        data-state={blocked ? "unreachable" : teams.found ? undefined : "missing"}
         style={place(now.sources.teams, NODE_Y, NODE_H)}
         title={t(how)}
         disabled={quitting || busy.has("teams") || (!teams.found && !teams.enabled)}
-        onClick={() => onTeams(!teams.enabled)}
+        onClick={() => (blocked ? onTeamsPermission() : onTeams(!teams.enabled))}
       >
         <span className="tta-mcp-name">Teams</span>
         <span className="tta-mcp-state">
-          {!teams.found ? <span>{t("mcp.teams.missing")}</span> : teams.enabled ? withDot("var(--tta-ok)", t("mcp.smb.on")) : <span>{t("mcp.smb.off")}</span>}
+          {!teams.found ? <span>{t("mcp.teams.missing")}</span> : blocked ? <span>{t("mcp.teams.blocked")}</span> : teams.enabled ? withDot("var(--tta-ok)", t("mcp.smb.on")) : <span>{t("mcp.smb.off")}</span>}
         </span>
       </button>
     );

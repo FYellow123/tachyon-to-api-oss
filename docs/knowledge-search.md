@@ -10,7 +10,7 @@ The app runs an MCP server on the proxy port (`http://127.0.0.1:8787/mcp`). With
 - **Backlog**: issues and comments, wikis, documents and shared files; issues can also be narrowed down by project, status and assignee (for example, the issues assigned to you that are not done)
 - **SharePoint** (and OneDrive): the files on its sites, found by name and by the text inside Office files and PDFs, the sites' pages and list items, and the files of Teams channels; a folder or library lists what is in it, a site its libraries
 - **File server** (`\\fileserver`): the folders and files in the shared folders, found by name; Office files, PDFs and text files can be read
-- **Teams** (Windows only, off until you switch it on): what was written in chats, channels and meetings, as far as the Teams app on your computer keeps it, without what looks personal
+- **Teams** (off until you switch it on): what was written in chats, channels and meetings, as far as the Teams app on your computer keeps it, without what looks personal
 
 The model decides whether to search, what to search for and which results to read in full. When it meets a name, abbreviation or term it cannot understand from general knowledge, the app asks it to search the company knowledge first, before it answers or asks you. What it finds stays in the client's session history, so follow-up questions do not need a new search. This works independently of routing: it also works while the client talks to Anthropic directly (as long as the app is running).
 
@@ -46,9 +46,11 @@ The file server needs no connecting and has no token: the app reads it with the 
 
 ## Teams messages
 
-The Teams app keeps the messages it has shown on your computer. When you switch **Teams** on, the models can search and read those: the app reads the Teams app's files, sends nothing to Teams and needs no login. This works with the Teams app for Windows. The files of Teams channels are found through SharePoint, whether this is on or not.
+The Teams app keeps the messages it has shown on your computer. When you switch **Teams** on, the models can search and read those: the app reads the Teams app's files, sends nothing to Teams and needs no login. This works with the Teams app for Windows and for macOS. The files of Teams channels are found through SharePoint, whether this is on or not.
 
 It is **off** until you click the **Teams** box in the diagram on the **Connections** page, because these are people's conversations. Consider this before you switch it on: like everything else the search finds, the messages go to the service your tool uses. That is Tachyon while the tool is routed, and Anthropic or another provider while it is not.
+
+**On a Mac, allow it once.** macOS 27 keeps apps away from each other's data. After you switch **Teams** on, macOS reports that it blocked the app, and the box says **Not allowed**. Click the box: System Settings opens at **Privacy & Security → Files & Folders**. Find **Tachyon to API** there and switch on **Microsoft Teams**. The app notices this within a few seconds and reads the chats. If more than ten minutes have passed, click the box again.
 
 **What the models do not get to see**
 

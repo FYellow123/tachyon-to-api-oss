@@ -1,4 +1,4 @@
-import { Button, Group, Stack, Switch, Text } from "@mantine/core";
+import { Anchor, Button, Group, Stack, Switch, Text } from "@mantine/core";
 import { LINKS, type LinkId, type McpClientId, type Status } from "../../api";
 import { Reveal } from "../../components/Reveal";
 import { Smooth } from "../../components/Smooth";
@@ -18,6 +18,7 @@ type Props = {
   onClient: (client: McpClientId, enabled: boolean) => void; // one of the clients' own switch
   onSmb: (enabled: boolean) => void;
   onTeams: (enabled: boolean) => void;
+  onTeamsPermission: () => void; // macOS refuses the Teams app's data: to the system settings
   onStatus: (status: Status) => void;
 };
 
@@ -27,10 +28,12 @@ type Props = {
 /// Codex, OpenCode and Kiro), the line of Teams (the chats left out) and the file server's (its
 /// index, or the progress of making it). Why a system cannot be reached, or why its last connect failed, is written under
 /// that (each line opens and closes, and so does the row they share with "connect all", which
-/// connects every system that needs it when there are two or more).
-export function KnowledgeTile({ status, busy, onConnect, onMcp, onClient, onSmb, onTeams, onStatus }: Props) {
+/// connects every system that needs it when there are two or more). So is what to do when macOS keeps the app from the
+/// Teams app's data, with the way to the system settings and to switch Teams off (its box opens the settings then).
+export function KnowledgeTile({ status, busy, onConnect, onMcp, onClient, onSmb, onTeams, onTeamsPermission, onStatus }: Props) {
   const { t, lang, words } = useI18n();
   const knowledge = status.knowledge;
+  const teams = knowledge.teams;
   const quitting = status.quitting !== null;
   const connecting = busy.has("knowledge") || LINKS.some((s) => knowledge[s].state === "connecting");
   const missing = LINKS.filter((s) => needsConnect(knowledge[s]));
@@ -83,11 +86,24 @@ export function KnowledgeTile({ status, busy, onConnect, onMcp, onClient, onSmb,
         onClient={onClient}
         onSmb={onSmb}
         onTeams={onTeams}
+        onTeamsPermission={onTeamsPermission}
       />
       <div className="tta-mcp-lines">
         <TeamsLine status={status} onStatus={onStatus} />
         <SmbLine status={status} />
       </div>
+      <Reveal show={teams.enabled && teams.found && teams.blocked}>
+        <Text size="xs" c="var(--tta-warn)" mt="sm" style={{ wordBreak: "break-word" }}>
+          {t("teams.line.blocked")}{" "}
+          <Anchor component="button" type="button" inherit onClick={onTeamsPermission}>
+            {t("teams.line.settings")}
+          </Anchor>
+          {" · "}
+          <Anchor component="button" type="button" inherit disabled={quitting || busy.has("teams")} onClick={() => onTeams(false)}>
+            {t("teams.line.off")}
+          </Anchor>
+        </Text>
+      </Reveal>
       <Reveal show={details.some((line) => line.text !== null) || missing.length > 1}>
         <Group justify="space-between" align="center" wrap="nowrap" gap="sm" mt="sm">
           <Stack gap={2} style={{ minWidth: 0 }}>

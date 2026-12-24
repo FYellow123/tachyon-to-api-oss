@@ -163,6 +163,8 @@ pub struct TeamsStatus {
     pub enabled: bool,
     /// The Teams app has data on this computer.
     pub found: bool,
+    /// The system does not let the app read it: the user has to allow it (macOS).
+    pub blocked: bool,
     /// Chats there are; None: not read yet.
     pub chats: Option<usize>,
     /// Those of them the user left out.
