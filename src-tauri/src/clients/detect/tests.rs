@@ -258,6 +258,25 @@ fn opencode_desktop_data_by_its_new_names_and_the_old_one() {
     assert_eq!(data_paths(Client::Opencode, &s.places), folders);
 }
 
+#[cfg(windows)]
+#[test]
+fn opencode_desktop_data_by_its_new_names_and_the_old_one() {
+    let s = Scratch::new();
+    let (roaming, local) = (s.places.app_data.clone().unwrap(), s.places.local_app_data.clone().unwrap());
+    let folders = [
+        roaming.join("ai.opencode.desktop"),
+        roaming.join("rune-opencode.stable"),
+        local.join("rune-opencode.stable"),
+        local.join("co.anomaly.opencode"),
+    ];
+    for folder in &folders {
+        std::fs::create_dir_all(folder).unwrap();
+    }
+    // Others' folders stay, and what all apps made with the same toolkit share.
+    std::fs::create_dir_all(local.join("rune")).unwrap();
+    assert_eq!(data_paths(Client::Opencode, &s.places), folders);
+}
+
 #[test]
 fn programs_of_command_lines() {
     assert_eq!(program_of(r#""C:\A B\Uninstall OpenCode.exe" /currentuser /S"#).as_deref(), Some(r"C:\A B\Uninstall OpenCode.exe"));

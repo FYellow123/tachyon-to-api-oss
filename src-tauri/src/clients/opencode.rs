@@ -147,14 +147,31 @@ async fn copy_app(mount: &Path, team: Option<&str>) -> Result<(), Problem> {
     Err(last)
 }
 
+/// The copies OpenCode's uninstaller (2.6) makes of itself in the temporary folder, some 160 MB
+/// each: rune-uninstall-<pid>.exe and .dll. Its own cleanup leaves them there (2.6.7).
+fn uninstaller_copies(temp: &Path) -> Vec<std::path::PathBuf> {
+    let is_copy = |name: &str| {
+        let pid = name.strip_prefix("rune-uninstall-").and_then(|rest| rest.strip_suffix(".exe").or(rest.strip_suffix(".dll")));
+        pid.is_some_and(|pid| !pid.is_empty() && pid.bytes().all(|b| b.is_ascii_digit()))
+    };
+    let entries = std::fs::read_dir(temp).into_iter().flatten().flatten();
+    entries.filter(|entry| entry.file_name().to_str().is_some_and(is_copy)).map(|entry| entry.path()).collect()
+}
+
 pub(super) async fn uninstall(installation: &Installation) -> Result<(), Problem> {
     if cfg!(windows) {
         let line = installation.uninstaller.as_deref().ok_or_else(|| Problem::new("opencode.no_uninstaller"))?;
         let (program, args) = program_and_args(line).ok_or_else(|| Problem::new("opencode.uninstaller").arg("line", line))?;
         let mut command = Command::new(&program);
         command.args(&args);
+        let before = uninstaller_copies(&std::env::temp_dir());
         run(command, INSTALL_TIMEOUT).await?;
         wait_until_gone(installation.key.as_deref()).await?;
+        // Only the copies made just now: another app made with the same toolkit names its own alike.
+        let mut copies = uninstaller_copies(&std::env::temp_dir());
+        copies.retain(|copy| !before.contains(copy));
+        // One that cannot be deleted is only a leftover (the log has it): OpenCode is uninstalled.
+        let _ = tokio::task::spawn_blocking(move || super::remove_data(&copies, super::DATA_IN_USE)).await;
     }
     // macOS: the app bundle; Windows: what the uninstaller left.
     let paths: Vec<std::path::PathBuf> = installation.removes.iter().map(std::path::PathBuf::from).collect();
@@ -193,6 +210,20 @@ async fn wait_until_gone(_key: Option<&str>) -> Result<(), Problem> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn copies_of_the_uninstaller_are_known_by_their_names() {
+        let temp = std::env::temp_dir().join(format!("tta-opencode-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&temp).unwrap();
+        for name in ["rune-uninstall-34568.exe", "rune-uninstall-34568.dll", "rune-uninstall-.exe", "rune-uninstall-notes.dll", "rune-uninstall-1.txt", "other.exe"] {
+            std::fs::write(temp.join(name), "x").unwrap();
+        }
+        let mut copies = uninstaller_copies(&temp);
+        copies.sort();
+        assert_eq!(copies, [temp.join("rune-uninstall-34568.dll"), temp.join("rune-uninstall-34568.exe")]);
+        std::fs::remove_dir_all(&temp).unwrap();
+        assert!(uninstaller_copies(&temp).is_empty());
+    }
 
     #[test]
     fn download_targets() {

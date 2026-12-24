@@ -106,16 +106,19 @@ pub fn data_paths(client: Client, places: &Places) -> Vec<PathBuf> {
         Client::Opencode => {
             let mut paths: Vec<PathBuf> =
                 [&places.xdg_config, &places.xdg_data, &places.xdg_state, &places.xdg_cache].iter().map(|d| d.join("opencode")).collect();
-            // The desktop app's own data.
+            // The desktop app's own data: its old name, and those since 2.6 (2.6.7 on 2026-12-24: its
+            // database and CLI, a cache, and in the local folder its browser engine).
             for base in [places.app_data.as_ref(), places.local_app_data.as_ref()].into_iter().flatten() {
-                paths.push(base.join("ai.opencode.desktop"));
+                for name in ["ai.opencode.desktop", "rune-opencode.stable", "co.anomaly.opencode"] {
+                    paths.push(base.join(name));
+                }
             }
             if cfg!(target_os = "macos") {
                 let library = places.home.join("Library");
                 for sub in ["Application Support", "Caches", "Logs"] {
                     paths.push(library.join(sub).join("ai.opencode.desktop"));
                 }
-                // Its names since 2.6 (2.6.7 on 2026-12-24): its database and CLI, its browser engine.
+                // Its names since 2.6.
                 for (sub, name) in [
                     ("Application Support", "rune-opencode.stable"),
                     ("Application Support", "co.anomaly.opencode"),

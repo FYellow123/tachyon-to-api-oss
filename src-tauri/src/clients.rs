@@ -20,12 +20,16 @@ mod service;
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
 use crate::problem::Problem;
 use crate::routing::Client;
+
+/// How long data in use is waited for: OpenCode's background service ends some seconds after the
+/// app that was uninstalled while it was open, and Windows deletes no file that is in use.
+const DATA_IN_USE: Duration = Duration::from_secs(30);
 
 pub use codex::{codex_own, codex_refuses};
 pub use detect::{data_paths, detect, kiro_installed};
@@ -224,13 +228,32 @@ pub async fn uninstall(client: Client, places: &Places, installations: &[Install
     if delete_data {
         // Not on an async thread: a client's history can be gigabytes of small files.
         let paths = data_paths(client, places);
-        tokio::task::spawn_blocking(move || remove_all(&paths)).await.map_err(Problem::error)??;
+        tokio::task::spawn_blocking(move || remove_data(&paths, DATA_IN_USE)).await.map_err(Problem::error)??;
     }
     Ok(())
 }
 
+/// Delete a client's data, trying again for up to `patience` what a program that is just ending
+/// still has open.
+fn remove_data(paths: &[PathBuf], patience: Duration) -> Result<(), Problem> {
+    let started = Instant::now();
+    loop {
+        let last = started.elapsed() >= patience;
+        // Only a failure that stays is worth a warning.
+        match remove_each(paths, if last { log::Level::Warn } else { log::Level::Debug }) {
+            Err(_) if !last => std::thread::sleep(Duration::from_millis(500)),
+            result => return result,
+        }
+    }
+}
+
 /// Delete files and folders; every one is tried, the first failure is returned.
 fn remove_all(paths: &[PathBuf]) -> Result<(), Problem> {
+    remove_each(paths, log::Level::Warn)
+}
+
+/// As remove_all; `failure`: how a failure is logged.
+fn remove_each(paths: &[PathBuf], failure: log::Level) -> Result<(), Problem> {
     let mut first = None;
     for path in paths {
         let removed = if path.is_dir() { std::fs::remove_dir_all(path) } else { std::fs::remove_file(path) };
@@ -238,7 +261,7 @@ fn remove_all(paths: &[PathBuf]) -> Result<(), Problem> {
             Ok(()) => log::info!("deleted {}", path.display()),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
             Err(e) => {
-                log::warn!("cannot delete {} ({e})", path.display());
+                log::log!(failure, "cannot delete {} ({e})", path.display());
                 first.get_or_insert(Problem::new("file.delete").arg("path", path.display()).because(e));
             }
         }
@@ -335,5 +358,25 @@ mod tests {
         remove_all(&[dir.join("sub"), dir.join("missing"), dir.join("file")]).unwrap();
         assert!(!dir.join("sub").exists() && !dir.join("file").exists());
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Windows deletes no file that another program has open (macOS does).
+    #[cfg(windows)]
+    #[test]
+    fn data_in_use_is_deleted_once_it_is_let_go() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = std::env::temp_dir().join(format!("tta-clients-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let hold = |name: &str| std::fs::OpenOptions::new().write(true).create(true).truncate(true).share_mode(0).open(dir.join(name)).unwrap();
+        let file = hold("db");
+        // Never let go: the failure is told after the wait.
+        assert!(remove_data(std::slice::from_ref(&dir), Duration::ZERO).is_err());
+        let holder = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(700));
+            drop(file);
+        });
+        remove_data(std::slice::from_ref(&dir), Duration::from_secs(10)).unwrap();
+        assert!(!dir.exists());
+        holder.join().unwrap();
     }
 }
