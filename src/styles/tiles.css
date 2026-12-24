@@ -128,7 +128,36 @@
 /* The drawer scrolls itself: as the main scroller (shell.css), its scrollbar's room is kept. */
 .mantine-Drawer-content {
   scrollbar-gutter: stable;
+  backdrop-filter: none;
 }
+/* Its glass is a layer of its own that stays while the rest scrolls: with the blur on the drawer
+   itself, the one under its title (below) would let the sharp text through as well. */
+.mantine-Drawer-content::before {
+  --height: calc(100dvh - var(--drawer-offset) * 2);
+  content: "";
+  position: sticky;
+  top: 0;
+  z-index: -1;
+  display: block;
+  height: var(--height);
+  margin-bottom: calc(-1 * var(--height));
+  backdrop-filter: blur(28px) saturate(1.8);
+  pointer-events: none;
+}
+/* Its title stays at the top, and what scrolls under it is blurred, fading out downwards, as under
+   the page's title (.tta-topbar). The text below starts under the fading part. */
+.mantine-Drawer-header::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -16px 0;
+  z-index: -1;
+  background: color-mix(in srgb, var(--tta-float) 25%, transparent);
+  backdrop-filter: blur(16px) saturate(1.4);
+  -webkit-mask-image: linear-gradient(#000 60%, transparent);
+  mask-image: linear-gradient(#000 60%, transparent);
+  pointer-events: none;
+}
+.mantine-Drawer-body { padding-top: 8px; }
 .mantine-Popover-arrow {
   background: var(--tta-float);
   border-color: var(--tta-hairline);
