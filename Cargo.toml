@@ -1,5 +1,5 @@
 [workspace]
-members = ["src-tauri"]
+members = ["apps/*/src-tauri", "crates/*"]
 resolver = "3"
 
 # No LTO across crates, with the default 16 codegen units, so release builds use every core. LTO's cost falls on the
@@ -11,3 +11,7 @@ resolver = "3"
 lto = false
 opt-level = 3
 strip = true
+
+[workspace.lints.clippy]
+# Every unsafe block says why it is sound (`// SAFETY: ...`).
+undocumented_unsafe_blocks = "warn"

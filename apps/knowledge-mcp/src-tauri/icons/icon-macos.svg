@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- The macOS app icon: the mark of icon.svg on a white plate. macOS 26 and later put an icon without a plate on a grey
+       one of their own; this plate has the system's size (824 of 1024), and the mark the size it had on the grey one.
+       The source of icon.icns and icon.png only (ui.md). -->
+  <rect x="100" y="100" width="824" height="824" rx="185.4" fill="#FFFFFF" />
+  <g transform="translate(205.88 205.88) scale(2.3915)">
+    <path fill="#00A0E0" fill-rule="evenodd" d="M64 0H144L208 64V144L198 158L256 216L216 256L158 198L144 208H64L0 144V64ZM80 48L48 80V128L80 160H128L160 128V80L128 48Z" />
+    <g fill="#74C9F1">
+      <path d="M64 0H144L128 48H80Z" />
+      <path d="M0 64L48 80V128L0 144Z" />
+      <path d="M208 64V144L160 128V80Z" />
+      <path d="M64 208L80 160H128L144 208Z" />
+      <path d="M198 158L256 216L236 236L178 178Z" />
+    </g>
+  </g>
+</svg>

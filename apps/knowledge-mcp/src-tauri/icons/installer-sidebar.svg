@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="164" height="314" viewBox="0 0 164 314">
+  <!-- The Windows installer's welcome and finish pages: the source of installer-sidebar.bmp. The mark is the one in icon.svg. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f4f7fb" />
+      <stop offset="1" stop-color="#e3f5fd" />
+    </linearGradient>
+    <filter id="blur" x="-80%" y="-80%" width="260%" height="260%">
+      <feGaussianBlur stdDeviation="24" />
+    </filter>
+  </defs>
+  <rect width="164" height="314" fill="url(#bg)" />
+  <circle cx="18" cy="48" r="58" fill="#92d6f4" opacity=".6" filter="url(#blur)" />
+  <circle cx="150" cy="272" r="72" fill="#5cc4f0" opacity=".55" filter="url(#blur)" />
+  <g transform="translate(36.2 92) scale(.3575)">
+    <path fill="#00A0E0" fill-rule="evenodd" d="M64 0H144L208 64V144L198 158L256 216L216 256L158 198L144 208H64L0 144V64ZM80 48L48 80V128L80 160H128L160 128V80L128 48Z" />
+    <g fill="#74C9F1">
+      <path d="M64 0H144L128 48H80Z" />
+      <path d="M0 64L48 80V128L0 144Z" />
+      <path d="M208 64V144L160 128V80Z" />
+      <path d="M64 208L80 160H128L144 208Z" />
+      <path d="M198 158L256 216L236 236L178 178Z" />
+    </g>
+  </g>
+</svg>

@@ -21,6 +21,10 @@ Claude Code / Codex / OpenCode ──▶ Tachyon to API (127.0.0.1:8787) ──�
 - MCP 服务（`/mcp`）：搜索和读取 Confluence、Jira、Bitbucket（Data Center）、Backlog、SharePoint 和 SMB 文件服务器
 - 用系统 WebView 登录（公司 SSO）、请求日志、用量页、Trace 日志、英 / 日 / 中三语界面
 
+## Knowledge MCP
+
+`apps/knowledge-mcp` 是单独的公司知识搜索应用，不含路由，用 `npm run installer -- knowledge-mcp` 构建。两个应用都以动态库的形式加载搜索功能（`crates/knowledge`），共用设置，同一时间只运行一个：打开 Tachyon to API 时由它从 Knowledge MCP 接手。
+
 ## 本版不包含的内容
 
 本仓库是从一个私有仓库生成的。和它相比，本版：
@@ -37,8 +41,8 @@ Claude Code / Codex / OpenCode ──▶ Tachyon to API (127.0.0.1:8787) ──�
 
 ```sh
 npm install
-npm run tauri dev       # 运行开发版
-npm run tauri build     # 构建自己的安装包（target/release/bundle/）
+npm run dev                            # 运行开发版（dev:mcp 是 Knowledge MCP）
+npm run installer                      # 构建自己的安装包（target/release/bundle/）
 cargo test              # 测试离线运行，对接的是一个假的 Tachyon
 ```
 

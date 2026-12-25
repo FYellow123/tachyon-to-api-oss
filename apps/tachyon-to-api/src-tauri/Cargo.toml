@@ -1,0 +1,89 @@
+[package]
+name = "tachyon-to-api"
+version = "1.4.1"
+description = "Tachyon GenAI → Anthropic Messages API proxy (desktop app)"
+authors = ["FYellow123"]
+edition = "2024"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[lib]
+# The `_lib` suffix may seem redundant but it is necessary
+# to make the lib name unique and wouldn't conflict with the bin name.
+# This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
+name = "tachyon_to_api_lib"
+# Desktop only. The template's "staticlib" and "cdylib" are for Tauri's iOS / Android builds; with them every build
+# also wrote a 1.35 GB .lib and linked an unused dll (a one-file change rebuilt in 9.7 s instead of 6.2 s, 2026-11-04).
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+app-shared = { path = "../../../crates/shared", features = ["host"] }
+app-desktop = { path = "../../../crates/desktop" }
+# macos-private-api: the transparent main window over the Liquid Glass / vibrancy material (macOSPrivateApi in
+# tauri.conf.json must match).
+tauri = { version = "2", features = ["image-png", "tray-icon", "macos-private-api"] }
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+# rustls-no-provider instead of the default "rustls": that one compiles aws-lc (C, the slowest build of the
+# tree) next to the ring the updater brings. One library does the TLS of every client: ring, installed in
+# net::builder(). The other three default features stay.
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider", "charset", "http2", "system-proxy", "json", "stream", "query", "form"] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
+tokio = { version = "1.54.1", features = ["macros", "time", "sync", "rt", "rt-multi-thread", "net", "fs", "io-util", "process"] }
+futures-util = "0.3.34"
+url = "2.5.8"
+thiserror = "2.0.21"
+toml = "1.1.8"
+log = "0.4.34"
+bytes = "1.12.1"
+cookie = "0.18"
+tauri-plugin-log = "2"
+tokio-util = { version = "0.7.20", features = ["rt"] }
+axum = "0.8.9"
+async-stream = "0.3.6"
+regex = "1.13.1"
+base64 = "0.23.1"
+sha2 = "0.11.1"
+unicode-normalization = "0.1.26"
+chrono = "0.4.45"
+uuid = { version = "1.29.0", features = ["v4"] }
+percent-encoding = "2.3.2"
+tauri-plugin-notification = "2"
+tauri-plugin-single-instance = "2"
+tauri-plugin-updater = "2"
+semver = "1"
+# Claude Code's compressed release binaries (a third of the download).
+zstd = { version = "0.13", default-features = false }
+# Tachyon's replies come over Azure Web PubSub; the connection itself is opened with reqwest
+# (corporate proxy, certificates), tungstenite only reads and writes the frames.
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
+# Codex's release package is a compressed tar.
+flate2 = "1"
+tar = { version = "0.4", default-features = false }
+
+[dev-dependencies]
+app-shared = { path = "../../../crates/shared", features = ["testing"] }
+wiremock = "0.6.5"
+
+[target.'cfg(windows)'.dependencies]
+# GetTcpTable: whether an OpenCode is connected to its service (clients/service.rs).
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_System_Threading",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Shell",
+    "Win32_NetworkManagement_IpHelper",
+] }
+# The uninstall entries of installed apps (the OpenCode desktop app).
+winreg = "0.56"
+
+[target.'cfg(unix)'.dependencies]
+# Safe calls for whether a process is there (watchdog.rs); already in the tree (zip).
+nix = { version = "0.32", features = ["signal"] }
+
+[lints]
+workspace = true

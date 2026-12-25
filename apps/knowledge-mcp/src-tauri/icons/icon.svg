@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -16 288 288">
+  <!-- A magnifying glass cut like the mark of Tachyon to API and in its two blues: the source of every app icon (npx tauri icon) and of the window's brand mark. -->
+  <!-- The whole outline in the dark blue first, so no seam shows where a light facet meets a dark one. -->
+  <path fill="#00A0E0" fill-rule="evenodd" d="M64 0H144L208 64V144L198 158L256 216L216 256L158 198L144 208H64L0 144V64ZM80 48L48 80V128L80 160H128L160 128V80L128 48Z" />
+  <g fill="#74C9F1">
+    <path d="M64 0H144L128 48H80Z" />
+    <path d="M0 64L48 80V128L0 144Z" />
+    <path d="M208 64V144L160 128V80Z" />
+    <path d="M64 208L80 160H128L144 208Z" />
+    <path d="M198 158L256 216L236 236L178 178Z" />
+  </g>
+</svg>

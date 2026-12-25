@@ -21,6 +21,10 @@ Claude Code / Codex / OpenCode ──▶ Tachyon to API (127.0.0.1:8787) ──�
 - Confluence、Jira、Bitbucket（Data Center）、Backlog、SharePoint、SMB ファイルサーバーを検索・読み取りする MCP サーバー（`/mcp`）
 - システムの WebView でのログイン（社内 SSO）、リクエストログ、使用量ページ、トレースログ、英語 / 日本語 / 中国語の画面
 
+## Knowledge MCP
+
+`apps/knowledge-mcp` は、社内ナレッジ検索だけを独立させたアプリです（ルーティングなし）。`npm run installer -- knowledge-mcp` でビルドできます。どちらのアプリも検索機能をライブラリ（`crates/knowledge`）として読み込み、設定を共有します。同時に動くのは一方だけで、Tachyon to API を起動すると Knowledge MCP から引き継ぎます。
+
 ## この版に含まれないもの
 
 このリポジトリは非公開のリポジトリから生成されています。それと比べて、この版には次の違いがあります。
@@ -37,8 +41,8 @@ Node.js 20.19 以上または 22.12 以上と、Rust（stable、edition 2024）�
 
 ```sh
 npm install
-npm run tauri dev       # 開発版を起動
-npm run tauri build     # 自分用のインストーラーを作成（target/release/bundle/）
+npm run dev                            # 開発ビルドを実行（dev:mcp は Knowledge MCP）
+npm run installer                      # 自分用のインストーラーを作成（target/release/bundle/）
 cargo test              # テストはオフラインで、偽の Tachyon を相手に実行されます
 ```
 

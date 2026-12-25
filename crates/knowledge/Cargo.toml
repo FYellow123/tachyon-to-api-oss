@@ -1,0 +1,62 @@
+[package]
+name = "knowledge-library"
+version = "0.0.0"
+description = "Search the company's systems, for MCP clients"
+edition = "2024"
+publish = false
+
+[lib]
+name = "knowledge_library"
+# The DLL the apps load (ffi.rs), and the library its tests use.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+app-shared = { path = "../shared" }
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider", "charset", "http2", "system-proxy", "json", "stream", "query", "form"] }
+tokio = { version = "1.54.1", features = ["macros", "time", "sync", "rt", "rt-multi-thread", "net", "fs", "io-util", "process"] }
+futures-util = "0.3.34"
+url = "2.5.8"
+log = { version = "0.4.34", features = ["std"] }
+bytes = "1.12.1"
+regex = "1.13.1"
+base64 = "0.23.1"
+unicode-normalization = "0.1.26"
+chrono = "0.4.45"
+uuid = { version = "1.29.0", features = ["v4"] }
+percent-encoding = "2.3.2"
+# Text of Confluence / Jira / Bitbucket / Backlog content (extract.rs), chosen on real Japanese
+# company files (2026-11-05): HTML -> Markdown (already in Tauri's tree), Office (docx/xlsx/pptx
+# and doc/xls/ppt), PDF. unpdf without "ai": that one calls AI services.
+dom_query = "0.30"
+office_oxide = "0.1"
+unpdf = { version = "0.55", default-features = false, features = ["fast-parse", "refine"] }
+# Zip files (what is in them, read one by one) and draw.io diagrams (XML, often deflated); all
+# three are already in the tree through office_oxide.
+zip = { version = "9.1", default-features = false, features = ["deflate"] }
+quick-xml = "0.42"
+flate2 = "1"
+# Text files that are not UTF-8 (Shift_JIS, common in Japanese repositories).
+encoding_rs = "0.8"
+# The index of the file server's names.
+zstd = { version = "0.13", default-features = false }
+
+[dev-dependencies]
+app-shared = { path = "../shared", features = ["testing", "host"] }
+wiremock = "0.6.5"
+axum = "0.8.9"
+
+[target.'cfg(windows)'.dependencies]
+# NetShareEnum: the file server's shares (smb/shares.rs).
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_NetworkManagement_NetManagement"] }
+windows-core = "0.62"
+
+[target.'cfg(unix)'.dependencies]
+# getmntinfo: the SMB volumes mounted on a Mac (smb/shares.rs), which nix has no call for.
+libc = "0.2"
+# The computer's name (tokens.rs); already in the tree (zip).
+nix = { version = "0.32", features = ["hostname"] }
+
+[lints]
+workspace = true

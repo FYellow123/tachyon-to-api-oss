@@ -1,33 +1,18 @@
 {
-  "name": "tachyon-to-api",
+  "name": "tachyon-to-api-workspace",
   "private": true,
-  "version": "1.4.1",
   "type": "module",
+  "workspaces": [
+    "apps/*"
+  ],
   "scripts": {
-    "dev": "vite",
-    "build": "tsc && vite build",
-    "preview": "vite preview",
-    "tauri": "tauri"
-  },
-  "dependencies": {
-    "@mantine/charts": "^9.7.4",
-    "@mantine/core": "^9.7.4",
-    "@mantine/hooks": "^9.7.4",
-    "@tauri-apps/api": "^2",
-    "react": "^19.1.0",
-    "react-dom": "^19.1.0",
-    "recharts": "^3.10.1"
+    "dev": "npm run tauri -w tachyon-to-api -- dev",
+    "dev:mcp": "npm run tauri -w knowledge-mcp -- dev",
+    "build": "npm run build --workspaces --if-present",
+    "library": "node scripts/library.mjs",
+    "installer": "node scripts/installer.mjs"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2",
-    "@types/react": "^19.1.8",
-    "@types/react-dom": "^19.1.6",
-    "@vitejs/plugin-react": "^6.0.2",
-    "marked": "^18.2.0",
-    "postcss": "^8.5.32",
-    "postcss-preset-mantine": "^1.18.0",
-    "postcss-simple-vars": "^7.0.1",
-    "typescript": "~6.0.3",
-    "vite": "^8.0.16"
+    "marked": "^18.2.0"
   }
 }

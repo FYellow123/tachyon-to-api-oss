@@ -1,0 +1,38 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Tachyon to API",
+  "version": "1.4.1",
+  "identifier": "io.github.fyellow123.tachyon-to-api",
+  "build": {
+    "beforeDevCommand": "node ../../scripts/library.mjs && npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "node ../../scripts/installer.mjs --check && npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "macOSPrivateApi": true,
+    "windows": [],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDYyNzI0QjhBNkQ5NDYyOTAKUldTUVlwUnRpa3R5WXU4S0hUdHhtb2xjaHc5djBXTzQxV1Z3N0dicDNwOFBRQlptMEtXWlZvV0wK",
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}

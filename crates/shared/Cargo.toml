@@ -1,0 +1,54 @@
+[package]
+name = "app-shared"
+version = "0.0.0"
+description = "What the apps and the knowledge library have in common"
+edition = "2024"
+publish = false
+
+[features]
+# Helpers for tests, this crate's and the others' (testing.rs).
+testing = []
+# Loading the knowledge library, for the apps (knowledge/remote.rs).
+host = ["dep:libloading"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+# rustls-no-provider instead of the default "rustls": that one compiles aws-lc (C, the slowest build of the
+# tree) next to the ring the updater brings. One library does the TLS of every client: ring, installed in
+# net::builder(). The other three default features stay.
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider", "charset", "http2", "system-proxy", "json", "stream", "query", "form"] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
+futures-util = "0.3.34"
+tokio = { version = "1.54.1", features = ["macros", "time", "rt", "net", "io-util", "sync"] }
+log = "0.4.34"
+chrono = "0.4.45"
+regex = "1.13.1"
+sha2 = "0.11.1"
+semver = "1"
+sys-locale = "0.3"
+libloading = { version = "0.9", optional = true }
+# The clients' TOML files are edited in place (comments and layout stay).
+toml_edit = "0.25"
+toml = "1.1.8"
+
+[dev-dependencies]
+wiremock = "0.6.5"
+
+[target.'cfg(windows)'.dependencies]
+# WinHTTP: the proxy Windows detects (net/windows.rs).
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Networking_WinHttp"] }
+# The proxy Windows finds by itself: WinHTTP (windows-sys) is asked for it; when it has none,
+# reqwest's own reader of the manual proxy setting, which reqwest does not hand out. Both are in reqwest's tree.
+hyper-util = { version = "0.1.21", features = ["client-proxy-system"] }
+http = "1"
+winreg = "0.56"
+windows-core = "0.62"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# CFNetwork is asked for the proxy macOS has, a PAC file's included (net/macos.rs). Both are in Tauri's tree.
+core-foundation = "0.10"
+core-foundation-sys = "0.8"
+
+[lints]
+workspace = true
