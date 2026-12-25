@@ -6,6 +6,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use super::privacy::{self, Draft};
 use super::store;
@@ -14,6 +15,9 @@ use super::value::{key, utf16_be, value, Js, Key};
 
 /// At most this many files are read at a time.
 const THREADS: usize = 6;
+/// How long the Teams app may go on replacing its files. Well under what a search waits for one
+/// system (search.rs, 45 s).
+const SETTLES_WITHIN: Duration = Duration::from_secs(20);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -240,11 +244,22 @@ fn chat(id: String, mut messages: Vec<Message>, other: &str, titles: &HashMap<St
 
 /// The newest state of the records that matter in one database folder.
 fn rows_of(folder: &Path) -> io::Result<Vec<Row>> {
-    // The owner replaces files now and then; a listed one may be gone by the time it is read.
-    let mut tries = 0;
+    once_settled(folder, || rows_once(folder))
+}
+
+/// `read` the files of `folder`, whose owner replaces them now and then: a listed one may be gone
+/// by the time it is read. After its start the Teams app does so for some ten seconds on end
+/// (measured on macOS, 2026-12-26), so there are pauses between the tries.
+fn once_settled<T>(folder: &Path, mut read: impl FnMut() -> io::Result<T>) -> io::Result<T> {
+    let started = Instant::now();
+    let mut pause = Duration::from_millis(250);
     loop {
-        match rows_once(folder) {
-            Err(e) if e.kind() == io::ErrorKind::NotFound && tries < 3 => tries += 1,
+        match read() {
+            // Without the folder there is nothing to wait for.
+            Err(e) if e.kind() == io::ErrorKind::NotFound && started.elapsed() < SETTLES_WITHIN && folder.is_dir() => {
+                std::thread::sleep(pause);
+                pause = (pause * 2).min(Duration::from_secs(2));
+            }
             other => return other,
         }
     }
@@ -393,4 +408,32 @@ fn conversation(record: &Js) -> Option<Row> {
         };
         Row::Chat(id.into(), kept)
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn files_that_are_being_replaced_are_waited_for() {
+        let gone = || io::Error::from(io::ErrorKind::NotFound);
+        let started = Instant::now();
+        let mut tries = 0;
+        let read = once_settled(&std::env::temp_dir(), || {
+            tries += 1;
+            if tries < 3 { Err(gone()) } else { Ok(tries) }
+        });
+        assert_eq!(read.unwrap(), 3);
+        assert!(started.elapsed() >= Duration::from_millis(750)); // the pauses: 250 and 500 ms
+
+        // Nothing comes back into a folder that is gone, and another error is not waited out.
+        for (folder, error) in [(std::env::temp_dir().join("tta-no-such-folder"), io::ErrorKind::NotFound), (std::env::temp_dir(), io::ErrorKind::PermissionDenied)] {
+            let mut tries = 0;
+            let read: io::Result<()> = once_settled(&folder, || {
+                tries += 1;
+                Err(error.into())
+            });
+            assert_eq!((read.unwrap_err().kind(), tries), (error, 1));
+        }
+    }
 }

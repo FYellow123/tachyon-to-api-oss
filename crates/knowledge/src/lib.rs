@@ -104,7 +104,11 @@ impl Auth<'_> {
 /// A request to `service` with `auth`: Backlog wants its API key as the `apiKey` query parameter,
 /// the others a Bearer header.
 pub(crate) fn request(service: Service, method: reqwest::Method, url: &str, auth: Auth<'_>) -> reqwest::RequestBuilder {
-    let builder = http().request(method, url);
+    let client = match auth {
+        Auth::Cookie(_) => login_http(),
+        Auth::Token(_) => http(),
+    };
+    let builder = client.request(method, url);
     match (service, auth) {
         (Service::Backlog, Auth::Token(key)) => builder.query(&[("apiKey", key)]),
         _ => builder.headers(auth.headers()),
@@ -120,16 +124,26 @@ pub(crate) fn failed(service: Service, error: reqwest::Error) -> crate::problem:
 /// One HTTP client for all these services: no redirects (a login page is no answer).
 pub(crate) fn http() -> &'static reqwest::Client {
     static HTTP: OnceLock<reqwest::Client> = OnceLock::new();
-    HTTP.get_or_init(|| {
-        crate::net::client()
-            .connect_timeout(Duration::from_secs(20))
-            .timeout(Duration::from_secs(120))
-            // Each test has a runtime of its own: a connection kept from another one is dead.
-            .pool_max_idle_per_host(if cfg!(test) { 0 } else { usize::MAX })
-            .redirect(reqwest::redirect::Policy::none())
-            .build()
-            .expect("HTTP client for the company search")
-    })
+    HTTP.get_or_init(|| client(Duration::from_secs(20)))
+}
+
+/// The one for the session of a login window. A server that does not answer at all (the company's,
+/// from outside its network) is given up sooner: the window closes after three checks that failed
+/// (engine/connect.rs). A slow answer is waited for as long as anywhere else.
+pub(crate) fn login_http() -> &'static reqwest::Client {
+    static HTTP: OnceLock<reqwest::Client> = OnceLock::new();
+    HTTP.get_or_init(|| client(Duration::from_secs(5)))
+}
+
+fn client(connect_within: Duration) -> reqwest::Client {
+    crate::net::client()
+        .connect_timeout(connect_within)
+        .timeout(Duration::from_secs(120))
+        // Each test has a runtime of its own: a connection kept from another one is dead.
+        .pool_max_idle_per_host(if cfg!(test) { 0 } else { usize::MAX })
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .expect("HTTP client for the company search")
 }
 
 /// Percent-encode a query value or one path segment (RFC 3986 unreserved characters stay).

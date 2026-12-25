@@ -2441,6 +2441,65 @@ dependencies = [
 ]
 
 [[package]]
+name = "knowledge-library"
+version = "0.0.0"
+dependencies = [
+ "app-shared",
+ "axum",
+ "base64 0.23.1",
+ "bytes",
+ "chrono",
+ "dom_query",
+ "encoding_rs",
+ "flate2",
+ "futures-util",
+ "libc",
+ "log",
+ "nix",
+ "office_oxide",
+ "percent-encoding",
+ "quick-xml",
+ "regex",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "unicode-normalization",
+ "unpdf",
+ "url",
+ "uuid",
+ "windows-core",
+ "windows-sys 0.61.2",
+ "wiremock",
+ "zip",
+ "zstd",
+]
+
+[[package]]
+name = "knowledge-mcp"
+version = "1.4.1"
+dependencies = [
+ "app-desktop",
+ "app-shared",
+ "axum",
+ "chrono",
+ "log",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-log",
+ "tauri-plugin-notification",
+ "tauri-plugin-opener",
+ "tauri-plugin-single-instance",
+ "tauri-plugin-updater",
+ "tokio",
+ "tokio-util",
+ "url",
+]
+
+[[package]]
 name = "lazy_static"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4810,65 +4869,6 @@ name = "tinyvec"
 version = "1.13.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
-
-[[package]]
-name = "knowledge-library"
-version = "0.0.0"
-dependencies = [
- "app-shared",
- "axum",
- "base64 0.23.1",
- "bytes",
- "chrono",
- "dom_query",
- "encoding_rs",
- "flate2",
- "futures-util",
- "libc",
- "log",
- "nix",
- "office_oxide",
- "percent-encoding",
- "quick-xml",
- "regex",
- "reqwest",
- "serde",
- "serde_json",
- "tokio",
- "unicode-normalization",
- "unpdf",
- "url",
- "uuid",
- "windows-core",
- "windows-sys 0.61.2",
- "wiremock",
- "zip",
- "zstd",
-]
-
-[[package]]
-name = "knowledge-mcp"
-version = "1.4.1"
-dependencies = [
- "app-desktop",
- "app-shared",
- "axum",
- "chrono",
- "log",
- "reqwest",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-log",
- "tauri-plugin-notification",
- "tauri-plugin-opener",
- "tauri-plugin-single-instance",
- "tauri-plugin-updater",
- "tokio",
- "tokio-util",
- "url",
-]
 
 [[package]]
 name = "tokio"

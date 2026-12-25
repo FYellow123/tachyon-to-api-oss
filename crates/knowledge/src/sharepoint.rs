@@ -23,7 +23,7 @@ use reqwest::header::{ACCEPT, COOKIE, USER_AGENT};
 use serde_json::Value;
 
 use super::identity::{Check, Identity};
-use super::{encode, encode_path, http};
+use super::{encode, encode_path, http, login_http};
 use app_shared::knowledge as config;
 use crate::net::ThroughProxy;
 use crate::problem::Problem;
@@ -196,7 +196,7 @@ impl SharePoint {
     /// Who the cookies of a login session belong to at `url` (None: nobody, they are not accepted):
     /// what a login window is asked while the user logs in.
     pub async fn identity(url: &str, cookie: &str) -> Result<Option<Identity>, Problem> {
-        let request = http().get(who_url(url)).header(ACCEPT, JSON).header(COOKIE, cookie).header(USER_AGENT, &*AGENT);
+        let request = login_http().get(who_url(url)).header(ACCEPT, JSON).header(COOKIE, cookie).header(USER_AGENT, &*AGENT);
         let response = request.send_through_proxy().await.map_err(unreached)?;
         if refused(&response) {
             return Ok(None);
