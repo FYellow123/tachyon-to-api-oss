@@ -6,7 +6,7 @@
   "build": {
     "beforeDevCommand": "node ../../scripts/library.mjs && npm run dev",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "node ../../scripts/installer.mjs --check && npm run build",
+    "beforeBuildCommand": "node ../../scripts/installer.mjs --check",
     "frontendDist": "../dist"
   },
   "app": {
