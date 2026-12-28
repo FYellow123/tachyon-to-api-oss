@@ -6,8 +6,10 @@
 
 ## 应用怎么找到代理
 
-- **公司代理由应用自己找**：设置了环境变量 `HTTPS_PROXY` / `HTTP_PROXY` 时用它指定的代理，否则用系统的代理设置。这也包括系统自己找到的代理：Windows 的**自动检测设置**或设置脚本，macOS 的**自动发现代理**或**自动配置代理**。Claude Code 和 OpenCode 自己不会这样做；Codex 也只做到一部分；应用为它们设置的内容见 [Claude Code](#claude-code)、[Codex](#codex) 和 [OpenCode](#opencode)。
+- **公司代理由应用自己找**：设置了环境变量 `HTTPS_PROXY` / `HTTP_PROXY` 时用它指定的代理，否则用系统的代理设置。这也包括系统自己找到的代理：Windows 的**自动检测设置**或设置脚本，macOS 的**自动发现代理**或**自动配置代理**。
 - **公司代理有时会返回 407**：代理返回 407 期间，应用发出的每个请求都会重试约 1 分钟；一直失败的话，客户端会收到 502。
+
+Claude Code 和 OpenCode 自己不会这样做；Codex 也只做到一部分；应用为它们设置的内容见 [Claude Code](#claude-code)、[Codex](#codex) 和 [OpenCode](#opencode)。
 
 ## Claude Code
 
@@ -40,3 +42,6 @@ Claude Code 和 OpenCode 只认环境变量 `HTTPS_PROXY` / `HTTP_PROXY` 里的�
 ## 公司知识搜索
 
 应用检查[公司知识搜索的令牌](knowledge-search.zh-CN.md#令牌失效时)时，连不上的系统（例如公司代理正在返回 407 时）会自动重新检查：一开始隔几秒，之后每分钟一次，直到连上为止。
+
+**Knowledge MCP 会为你的工具设置什么。** 环境变量里有代理时，Claude Code 发给本应用的请求也会走代理，而代理连不到你的电脑。所以在 Claude Code 里注册了搜索期间，应用会把本机加进 `~/.claude/settings.json` 的 `NO_PROXY`，取消注册时还原。其他的访问（例如 Claude Code 连 Anthropic、OpenCode 打开网页）用的是工具自己的代理设置，本应用不会改动（Tachyon to API 会为它路由的客户端设置）。
+

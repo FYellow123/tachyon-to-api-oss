@@ -1,6 +1,6 @@
 [package]
 name = "knowledge-mcp"
-version = "1.4.1"
+version = "1.5.0"
 description = "The company knowledge search for MCP clients (desktop app)"
 authors = ["FYellow123"]
 edition = "2024"

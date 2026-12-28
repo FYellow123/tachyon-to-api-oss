@@ -14,6 +14,8 @@ The app runs an MCP server on the proxy port (`http://127.0.0.1:8787/mcp`). With
 
 The model decides whether to search, what to search for and which results to read in full. When it meets a name, abbreviation or term it cannot understand from general knowledge, the app asks it to search the company knowledge first, before it answers or asks you. What it finds stays in the client's session history, so follow-up questions do not need a new search. This works independently of routing: it also works while the client talks to Anthropic directly (as long as the app is running).
 
+**Both apps have this search**, and it works the same in both: in Tachyon to API it is the **Company knowledge MCP** group of the navigation, and in Knowledge MCP it is the whole app. "The app" on this page means the one you use.
+
 ## Connecting
 
 On the **Connections** page (in the **Company knowledge MCP** group of the navigation), click the box of a system that is not connected (with two or more not connected, **Connect all** is also there). A login window opens and you log in to each system in turn (systems you are already logged in to are skipped). With that login the app creates a token that **never expires** and saves it in `config.toml` (as plain text; SharePoint gets no token, see the table):
@@ -50,7 +52,7 @@ The Teams app keeps the messages it has shown on your computer. When you switch 
 
 It is **off** until you click the **Teams** box in the diagram on the **Connections** page, because these are people's conversations. Consider this before you switch it on: like everything else the search finds, the messages go to the service your tool uses. That is Tachyon while the tool is routed, and Anthropic or another provider while it is not.
 
-**On a Mac, allow it once.** macOS 27 keeps apps away from each other's data. After you switch **Teams** on, macOS reports that it blocked the app, and the box says **Not allowed**. Click the box: System Settings opens at **Privacy & Security → Files & Folders**. Find **Tachyon to API** there and switch on **Microsoft Teams**. The app notices this within a few seconds and reads the chats. If more than ten minutes have passed, click the box again.
+**On a Mac, allow it once.** macOS 27 keeps apps away from each other's data. After you switch **Teams** on, macOS reports that it blocked the app, and the box says **Not allowed**. Click the box: System Settings opens at **Privacy & Security → Files & Folders**. Find the app there (**Tachyon to API** or **Knowledge MCP**; each needs it once) and switch on **Microsoft Teams**. The app notices this within a few seconds and reads the chats. If more than ten minutes have passed, click the box again.
 
 **What the models do not get to see**
 
@@ -85,7 +87,7 @@ A token can expire or be revoked, and the SharePoint login can expire. The app c
 | `search` | Searches all systems at once, or only some of them: the text in Confluence, Jira and Backlog, the code in Bitbucket, files, pages and list items in SharePoint, folder and file names on the file server, and Teams messages. Backlog issues can be narrowed down with `project:`, `status:` and `assignee:` in the query |
 | `read` | Reads one result in full (a page, issue, wiki, document, attachment, code file, a file, page or list item on SharePoint or OneDrive, or a file or folder on the file server), with Word, Excel, PowerPoint and PDF turned into text, a draw.io diagram into the text of its shapes and their connections, and a zip file into the list of what is in it (each file in it can then be read). A file with no text to give (a picture, a scanned PDF, any other format) is handed over as it is: saved on your computer, with its path told to the model, whose own tools then open it; Claude Code, Codex and OpenCode are given a picture directly as well. The model can ask for any file this way instead of its text, for example to compute on a workbook or to look at the pages of a PDF. Links work too, including Confluence's short `/x/…` links and SharePoint sharing links. In Bitbucket it also reads files on any branch or tag, a repository's branches, tags, commits and pull requests, a commit or pull request with its diff, and what one branch has that another has not |
 
-Every call of these tools is listed under **Calls** (on the same page, below the connections), with what the model asked for and which systems it reached (see [The requests page](using-the-app.md#the-requests-page)).
+Every call of these tools is listed under **Calls** (on the same page, below the connections), with what the model asked for and which systems it reached. Click a row for the details; the list goes back 7 days.
 
 On the settings page, the **Confluence · Jira · Bitbucket · Backlog · SharePoint** card lets you view, paste and clear the tokens (clearing and saving disconnects; the token on the server is not revoked). SharePoint has no token: **Disconnect** and saving disconnects it. The addresses are under **Advanced** (defaults: `https://atlassian.example.com/wiki`, `/jira` and `/bitbucket`, `https://example.backlog.com`, and `https://contoso.sharepoint.com`).
 

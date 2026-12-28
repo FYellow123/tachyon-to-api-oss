@@ -4,9 +4,11 @@
 
 从安装到在 Claude Code、Codex 或 OpenCode 里用上 Tachyon 的模型，一共六步，大约 5 分钟。三个客户端用哪个都行，也可以都用；下面每一步都放了各自的画面。截图是 Windows 11 上的深色界面；应用跟随系统的深浅色，macOS 上的不同之处用文字说明。
 
+只想搜索公司的 Confluence、Jira、Teams 等，不用 Tachyon 的模型时，有一个更小的应用：见 [Knowledge MCP 快速上手](quick-start-mcp.zh-CN.md)。
+
 ## 1. 安装
 
-从仓库的 [`releases/`](../releases/) 目录里最新的版本文件夹下载安装包（Windows：`tachyon-to-api_<version>_x64-setup.exe`；macOS：`tachyon-to-api_<version>_universal.dmg`），然后运行它。
+从仓库的 `releases/` 目录里最新的版本文件夹下载安装包（Windows：`tachyon-to-api_<version>_x64-setup.exe`；macOS：`tachyon-to-api_<version>_universal.dmg`），然后运行它。
 
 安装包没有使用系统信任的证书签名，所以 Windows 第一次运行时会出现“Windows 已保护你的电脑”（英文系统是 *Windows protected your PC*）。点**更多信息**（*More info*）：
 

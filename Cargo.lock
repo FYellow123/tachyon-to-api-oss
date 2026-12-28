@@ -2477,7 +2477,7 @@ dependencies = [
 
 [[package]]
 name = "knowledge-mcp"
-version = "1.4.1"
+version = "1.5.0"
 dependencies = [
  "app-desktop",
  "app-shared",
@@ -4298,7 +4298,7 @@ dependencies = [
 
 [[package]]
 name = "tachyon-to-api"
-version = "1.4.1"
+version = "1.5.0"
 dependencies = [
  "app-desktop",
  "app-shared",

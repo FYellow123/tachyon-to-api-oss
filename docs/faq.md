@@ -4,6 +4,8 @@ English | [日本語](faq.ja.md) | [中文](faq.zh-CN.md) · [Back to README](..
 
 Look things up by symptom. Start with the state at the top right of the main window (it means the same as the dot on the tray icon): most problems show there.
 
+**Tachyon to API**
+
 | Top right | Dot | Meaning | Section |
 |---|---|---|---|
 | **Running** | Green | All is well | — |
@@ -11,11 +13,20 @@ Look things up by symptom. Start with the state at the top right of the main win
 | **Routing off**, **Routing paused** | Grey | No client goes through the proxy | [It says "Routing off" or "Routing paused"](#it-says-routing-off-or-routing-paused) |
 | **Error** | Red | The proxy is not running, or Tachyon refused a request | [It says "Error"](#it-says-error) |
 
+**Knowledge MCP**
+
+| Top right | Dot | Meaning | What to do |
+|---|---|---|---|
+| **Running** | Green | All is well | — |
+| **MCP off** | Grey | The MCP switch is off | Switch on **MCP** on the **Connections** page |
+| **Reconnect company knowledge** | Yellow | The token or login of a system stopped working | [A system's box turned red](#a-systems-box-turned-red) |
+| **Error** | Red | The app could not listen on its address | Quit the program that uses the port, or choose another one in **Settings → Advanced → MCP server** |
+
 ## Installing and starting
 
 ### Windows stopped the installer
 
-When "Windows protected your PC" appears, click **More info** → **Run anyway** (screenshots in the [quick start](quick-start.md#1-install)). You can also install with one command, which does not trigger this warning.
+When "Windows protected your PC" appears, click **More info** → **Run anyway** (screenshots in Installation). You can also install with one command, which does not trigger this warning.
 
 ### I cannot find the tray icon
 
@@ -23,7 +34,7 @@ The app shows its icon on the taskbar next to the clock. If it was hidden (by yo
 
 ### Is the app still running after I close the window?
 
-Yes. Closing the main window only hides it; the proxy keeps running. Left-click the tray icon to open the window again (macOS: click the icon for the menu and choose **Open main window**). To really stop it, choose **Quit** in the tray menu.
+Yes. Closing the main window only hides it; the app keeps running. Left-click the tray icon to open the window again (macOS: click the icon for the menu and choose **Open main window**). To really stop it, choose **Quit** in the tray menu.
 
 ### Starting the app again does nothing
 
@@ -115,6 +126,14 @@ Its token stopped working (it expired or was revoked), or for SharePoint, its lo
 
 The file server can only be reached inside the company network; the other systems are not affected. On macOS, connect the shared folders in Finder first (see [The file server](knowledge-search.md#the-file-server)).
 
+### I started Knowledge MCP, but Tachyon to API opened
+
+Only one of the two apps runs at a time. Tachyon to API was running and has the search in it, so it comes to the front instead. If you want to use Knowledge MCP, quit Tachyon to API first (see [the two together](knowledge-mcp.md#with-tachyon-to-api-on-the-same-computer)).
+
+### The search stopped working after I quit Tachyon to API
+
+The search works only while one of the two apps runs, and Knowledge MCP does not start again by itself: start it, or Tachyon to API. Nothing has to be set up again.
+
 ## Updating and uninstalling
 
 ### How do I update?
@@ -123,13 +142,17 @@ You do not have to do anything: the app checks at startup and every 24 hours, do
 
 ### How do I uninstall?
 
-First **Quit** the app from the tray menu (this restores the Claude Code, Codex and OpenCode settings), then uninstall it in Windows' **Settings → Apps**; on macOS move the app to the Trash.
+First **Quit** the app from the tray menu (this restores the Claude Code, Codex and OpenCode settings), then uninstall it in Windows' **Settings → Apps**; on macOS move the app to the Trash. If you do not want the search in your tools any more either, switch off **MCP** on the **Connections** page before you quit: that takes the registration out of them.
 
 ## Still stuck
 
 Give the maintainer:
 
 1. When it happened, and the state at the top right of the main window and the text of the banner.
-2. The details of that request on the **Requests** page (click its row).
-3. The log: **Open the log folder** at the bottom of the **Settings** page, the file `tachyon-to-api.log` in it.
+2. The details of that request on the **Requests** page, or of the search under **Calls** (click its row).
+3. The log: **Open the log folder** at the bottom of the **Settings** page, the file `tachyon-to-api.log` (Knowledge MCP: `knowledge-mcp.log`) in it.
+
 4. If the problem can be reproduced: turn on **Write a trace log** in **Settings → Advanced → Trace log** first, reproduce it, then hand over the folder of that day (it contains your conversations and code, see [Trace log](settings.md#trace-log)).
+
+4. If the problem can be reproduced: turn on **Settings → Advanced → Debug mode** first, reproduce it, then hand over the details of that row under **Calls** (they contain company content).
+

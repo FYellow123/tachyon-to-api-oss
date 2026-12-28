@@ -15,13 +15,13 @@ On Windows 11 the app puts its icon on the taskbar next to the clock the first t
 
   When several rows apply, the higher one wins:
 
-  | Dot | Icon | Meaning |
-  |---|---|---|
-  | Red | <img src="images/en/tray-icon-red.png" width="40" alt="Red dot"> | Error: the proxy is not listening, or Tachyon refused requests because the credits are used up or a usage limit was reached |
-  | Yellow | <img src="images/en/tray-icon-yellow.png" width="40" alt="Yellow dot"> | Not logged in to Tachyon: the login failed, or the login window is open. When not logging in is your own choice (after **Log out**, or after closing the login window), only while a client is routed, because its requests fail |
-  | Grey | <img src="images/en/tray-icon-grey.png" width="40" alt="Grey dot"> | No client is routed right now: the switches are off, the master switch has paused routing, the switched-on clients are not installed, or another Tachyon proxy blocks routing |
-  | Yellow | <img src="images/en/tray-icon-yellow.png" width="40" alt="Yellow dot"> | The MCP switch is on and a company-knowledge token stopped working |
-  | Green | <img src="images/en/tray-icon-green.png" width="40" alt="Green dot"> | Running |
+  | Dot | Meaning |
+  |---|---|
+  | Red | Error: the proxy is not listening, or Tachyon refused requests because the credits are used up or a usage limit was reached |
+  | Yellow | Not logged in to Tachyon: the login failed, or the login window is open. When not logging in is your own choice (after **Log out**, or after closing the login window), only while a client is routed, because its requests fail |
+  | Grey | No client is routed right now: the switches are off, the master switch has paused routing, the switched-on clients are not installed, or another Tachyon proxy blocks routing |
+  | Yellow | The MCP switch is on and a company-knowledge token stopped working |
+  | Green | Running |
 
 - Only one copy runs per user: starting the app again brings up the window of the running one.
 - When you quit, the app first restores the Claude Code, Codex and OpenCode configs and stops taking new requests, then waits for the requests in progress to finish. While it waits, **Quit now** on the status page ends them at once.

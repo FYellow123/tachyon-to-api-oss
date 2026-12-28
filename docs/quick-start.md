@@ -4,9 +4,11 @@ English | [日本語](quick-start.ja.md) | [中文](quick-start.zh-CN.md) · [Ba
 
 From installing to using Tachyon's models in Claude Code, Codex or OpenCode: six steps, about 5 minutes. Use any of the three clients, or all of them; the steps below show each of them. The screenshots are the dark interface on Windows 11; the app follows the system's light or dark setting, and what differs on macOS is described in words.
 
+If you only want to search the company's Confluence, Jira, Teams and so on, without Tachyon's models, there is a smaller app: see the [quick start of Knowledge MCP](quick-start-mcp.md).
+
 ## 1. Install
 
-Download the installer from the newest version folder in the repository's [`releases/`](../releases/) directory (Windows: `tachyon-to-api_<version>_x64-setup.exe`; macOS: `tachyon-to-api_<version>_universal.dmg`) and run it.
+Download the installer from the newest version folder in the repository's `releases/` directory (Windows: `tachyon-to-api_<version>_x64-setup.exe`; macOS: `tachyon-to-api_<version>_universal.dmg`) and run it.
 
 The installer is not signed with a certificate the system trusts, so the first time you run it Windows shows "Windows protected your PC". Click **More info**:
 

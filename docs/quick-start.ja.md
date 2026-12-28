@@ -4,9 +4,11 @@
 
 インストールしてから、Claude Code・Codex・OpenCode で Tachyon のモデルを使えるようになるまでの 6 ステップです。5 分ほどで終わります。クライアントは 3 つのうちどれでも、いくつでもかまいません。以下の各ステップでは、それぞれの画面を並べています。スクリーンショットは Windows 11 のダーク表示です。アプリはシステムのライト／ダーク設定に従います。macOS で異なる点は文章で説明します。
 
+Tachyon のモデルは使わず、社内の Confluence、Jira、Teams などの検索だけを使いたい場合は、より小さなアプリがあります：[Knowledge MCP クイックスタート](quick-start-mcp.ja.md) を参照してください。
+
 ## 1. インストール
 
-リポジトリの [`releases/`](../releases/) ディレクトリにあるいちばん新しいバージョンのフォルダーからインストーラーをダウンロードして（Windows：`tachyon-to-api_<version>_x64-setup.exe`、macOS：`tachyon-to-api_<version>_universal.dmg`）、実行します。
+リポジトリの `releases/` ディレクトリにあるいちばん新しいバージョンのフォルダーからインストーラーをダウンロードして（Windows：`tachyon-to-api_<version>_x64-setup.exe`、macOS：`tachyon-to-api_<version>_universal.dmg`）、実行します。
 
 インストーラーにはシステムが信頼する証明書での署名がないため、Windows では初回の実行時に「Windows によって PC が保護されました」と表示されます（スクリーンショットは英語版の Windows で、*Windows protected your PC* と表示されています）。**詳細情報**（*More info*）をクリックします：
 
